@@ -9,9 +9,9 @@ import java.text.Collator; import java.util.ArrayList; import java.util.Calendar
 import javax.microedition.khronos.egl.EGL10; import javax.microedition.khronos.egl.EGLConfig; import javax.microedition.khronos.egl.EGLDisplay;
 
 public final class MainActivity extends Activity implements Ui.Host, Scene.Source {
-    private static final String ZLINK = "com.zjinnova.zlink"; private static final int PICK_GLB = 7, ASK_GPS = 8;
+    private static final String ZLINK = "com.zjinnova.zlink"; /** l'appli « Settings » du constructeur, que certains autoradios ne déclarent pas parmi les apps à afficher */ private static final ComponentName CAR = new ComponentName("com.xyauto.Settings", "com.xyauto.Settings.MainActivity"); private static final int PICK_GLB = 7, ASK_GPS = 8;
     private final Handler ui = new Handler(Looper.getMainLooper()); private Prefs p; private SharedPreferences sp; private Scene scene; private Ui panel; private GLSurfaceView gl; private Panel view;
-    private volatile List<App> apps = new ArrayList<App>(); private App center; private boolean visible, resumedOnce, launching; private static boolean started; private MediaController media; private LocationManager gps; private boolean gpsOn;
+    private volatile List<App> apps = new ArrayList<App>(); private App center, carSettings; private boolean visible, resumedOnce, launching; private static boolean started; private MediaController media; private LocationManager gps; private boolean gpsOn;
 
     /** Calque transparent où tout est dessiné. */
     private final class Panel extends View {
@@ -96,17 +96,20 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
         else if (what == Ui.SET_HOME) { if (!start(new Intent(Settings.ACTION_HOME_SETTINGS))) start(new Intent(Settings.ACTION_SETTINGS)); }
         else if (what == Ui.ANDROID_SETTINGS) start(new Intent(Settings.ACTION_SETTINGS));
         else if (what == Ui.NOTIF_ACCESS) start(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+        else if (what == Ui.CAR_SETTINGS) { if (carSettings != null) openApp(carSettings); }
         else if (what == Ui.UPDATE) { if (update == null) lookForUpdate(true); else installUpdate(); }
         redraw();
     }
 
     // ---------- applications ----------
     private void loadApps() { new Thread("apps") { @Override public void run() {
-        final PackageManager pm = getPackageManager(); List<ResolveInfo> l = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0); final List<App> out = new ArrayList<App>(); boolean zl = false;
-        for (ResolveInfo r : l) { if (r.activityInfo.packageName.equals(getPackageName())) continue; App a = new App(String.valueOf(r.loadLabel(pm)), r.activityInfo.packageName, r.activityInfo.name); try { a.icon = tile(r.loadIcon(pm)); } catch (Throwable e) { a.icon = null; } zl |= a.pkg.equals(ZLINK); out.add(a); }
+        final PackageManager pm = getPackageManager(); List<ResolveInfo> l = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0); final List<App> out = new ArrayList<App>(); boolean zl = false; App car = null;
+        for (ResolveInfo r : l) { if (r.activityInfo.packageName.equals(getPackageName())) continue; App a = new App(String.valueOf(r.loadLabel(pm)), r.activityInfo.packageName, r.activityInfo.name); try { a.icon = tile(r.loadIcon(pm)); } catch (Throwable e) { a.icon = null; } zl |= a.pkg.equals(ZLINK); if (a.pkg.equals(CAR.getPackageName())) car = a; out.add(a); }
         if (!zl) try { App a = new App("ZLink", ZLINK, ""); a.icon = tile(pm.getApplicationIcon(ZLINK)); out.add(a); } catch (Exception e) { /* ZLink absent : on propose de choisir une autre app */ }
+        if (car == null) try { android.content.pm.ActivityInfo ai = pm.getActivityInfo(CAR, 0); if (ai.exported) { car = new App(String.valueOf(ai.loadLabel(pm)), CAR.getPackageName(), CAR.getClassName()); try { car.icon = tile(ai.loadIcon(pm)); } catch (Throwable e) { car.icon = null; } out.add(car); } } catch (Exception e) { /* autre marque d'autoradio */ }
+        if (car != null) for (App a : out) if (a != car && a.label.equalsIgnoreCase(car.label)) { out.remove(car); App b = new App(car.label + " voiture", car.pkg, car.cls); b.icon = car.icon; out.add(car = b); break; } final App settings = car; // à ne pas confondre avec les réglages d'Android
         final Collator co = Collator.getInstance(); Collections.sort(out, new Comparator<App>() { @Override public int compare(App a, App b) { return co.compare(a.label, b.label); } });
-        ui.post(new Runnable() { @Override public void run() { apps = out; pickCenter(); redraw(); } });
+        ui.post(new Runnable() { @Override public void run() { apps = out; carSettings = settings; panel.carSettings = settings != null; pickCenter(); redraw(); } });
     } }.start(); }
     /** Toutes les icônes reçoivent la même forme, quel que soit leur dessin d'origine. */
     private static Bitmap tile(Drawable d) {
@@ -145,14 +148,14 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
     }
 
     // ---------- mise à jour ----------
-    private static final long EVERY = 6 * 3600000L, RETRY = 5 * 60000L; static MainActivity shown;
+    private static final long EVERY = 3600000L, RETRY = 5 * 60000L; static MainActivity shown;
     private static Update update; private static long lastTry = -RETRY, lastOk = -EVERY; private static int announced; private boolean checking, asked, updating;
     private android.content.pm.PackageInfo self() { try { return getPackageManager().getPackageInfo(getPackageName(), 0); } catch (PackageManager.NameNotFoundException e) { throw new IllegalStateException(e); } }
     private void showUpdate(String state) { Update u = update; panel.updateReady = u != null; panel.updateLabel = u == null ? "Mettre à jour Habitacle" : "Installer la version " + u.name; panel.updateNote = state.length() > 0 ? state : u == null ? "Version " + self().versionName : u.weight(); redraw(); }
-    /** À l'ouverture puis toutes les 6 h ; sans réseau, nouvel essai toutes les 5 min, en silence. */
+    /** À l'ouverture puis toutes les heures ; sans réseau, nouvel essai toutes les 5 min, en silence. */
     private void lookForUpdate(boolean byHand) {
         if (updating) return; if (update != null && !panel.updateReady) showUpdate(""); if (byHand) { asked = true; showUpdate("Recherche…"); } if (checking) return;
-        long t = SystemClock.elapsedRealtime(); if (!byHand && (update != null || t - lastOk < EVERY || t - lastTry < RETRY)) return; checking = true; lastTry = t; final int mine = self().versionCode;
+        long t = SystemClock.elapsedRealtime(); if (!byHand && (t - lastOk < EVERY || t - lastTry < RETRY)) return; checking = true; lastTry = t; final int mine = self().versionCode;
         new Thread("version") { @Override public void run() {
             Update u = null; String err = null; try { u = Update.check(Update.BASE, mine); } catch (IOException e) { err = reason(e); } catch (RuntimeException e) { err = "Recherche impossible"; } final Update found = u; final String bad = err;
             ui.post(new Runnable() { @Override public void run() {
@@ -163,9 +166,10 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
     }
     private static String reason(IOException e) { if (e instanceof Update.Problem) return e.getMessage(); for (Throwable c = e; c != null; c = c.getCause()) if (c instanceof java.security.cert.CertificateException) return "Connexion refusée : vérifie la date de l’autoradio"; return "Pas de connexion Internet, ou connexion coupée"; }
     private void installUpdate() {
-        final Update u = update; if (u == null || updating) return; updating = true; showUpdate("0 %");
+        if (updating) return; updating = true; showUpdate("0 %"); final int mine = self().versionCode;
         new Thread("mise à jour") { @Override public void run() {
-            File f = null; String err = null; try { f = File.createTempFile("maj", ".apk", getCacheDir());
+            File f = null; String err = null; try { final Update u = Update.check(Update.BASE, mine); // une version plus récente a pu sortir depuis la dernière recherche
+                ui.post(new Runnable() { @Override public void run() { update = u; if (u == null) updateEnd("Habitacle est à jour"); else showUpdate("0 %"); } }); if (u == null) return; f = File.createTempFile("maj", ".apk", getCacheDir());
                 u.download(Update.BASE, f, new Update.Progress() { @Override public void at(final int pc) { ui.post(new Runnable() { @Override public void run() { if (updating) showUpdate(pc < 100 ? pc + " %" : "Installation…"); } }); } });
                 try { commit(f); } catch (IOException e) { throw new Update.Problem("Pas assez de place sur l’autoradio"); }
             } catch (IOException e) { err = reason(e); } catch (RuntimeException e) { err = "Installation refusée par l’autoradio"; } if (f != null) f.delete(); final String bad = err; if (bad != null) ui.post(new Runnable() { @Override public void run() { updateEnd(bad); } });

@@ -11,7 +11,7 @@ La première fois, télécharge l'APK du dossier [`publication/`](publication) e
     adb connect ADRESSE_DE_L_AUTORADIO:5555
     adb install -r Habitacle-VERSION.apk
 
-Ensuite, Habitacle cherche lui-même une nouvelle version à l'ouverture puis toutes les 6 heures. Quand il en trouve une, un point apparaît sur le bouton des réglages. Dans **Réglages > Autoradio**, touche **Installer la version…** puis confirme. L'autoradio doit être connecté à Internet.
+Ensuite, Habitacle cherche lui-même une nouvelle version à l'ouverture puis toutes les heures. Quand il en trouve une, un point apparaît sur le bouton des réglages. Dans **Réglages > Autoradio**, touche **Installer la version…** puis confirme. L'autoradio doit être connecté à Internet.
 
 ## Publier une nouvelle version
 

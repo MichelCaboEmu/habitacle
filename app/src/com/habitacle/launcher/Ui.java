@@ -9,7 +9,7 @@ public final class Ui {
         void redraw(); void scene(); void openCenter(); void openApp(App a); void changed(String what); void act(int what); void appInfo(App a); void media(int cmd); long now(); List<App> apps(); App center();
     }
     public static final int HOME = 0, APPS = 1, SETTINGS = 2, PICK = 3;
-    public static final int IMPORT = 1, RESET_MODEL = 2, TURN_MODEL = 3, SET_HOME = 4, ANDROID_SETTINGS = 5, NOTIF_ACCESS = 6, UPDATE = 7;
+    public static final int IMPORT = 1, RESET_MODEL = 2, TURN_MODEL = 3, SET_HOME = 4, ANDROID_SETTINGS = 5, NOTIF_ACCESS = 6, UPDATE = 7, CAR_SETTINGS = 8;
     // zones tactiles
     private static final int H_SLAB = 1, H_APPS = 2, H_SET = 3, H_CLOSE = 4, H_APP = 5, H_FAV = 6, H_CAR = 7, H_LIGHT = 10, H_PAINT = 11, H_SLABC = 12, H_TOGGLE = 13, H_ACT = 14, H_PICK = 15, H_MEDIA = 16, H_SHEET = 17, H_SCRIM = 18;
 
@@ -18,7 +18,7 @@ public final class Ui {
     private final RectF r = new RectF(); private final Path path = new Path();
     public float w, h, u; private float padT, padB; private int mode = HOME; private float open; private int shown = HOME; private long lastT;
     // états venus de l'extérieur
-    public boolean phone; public String phoneText = ""; public String title = "", artist = ""; public boolean playing; public float kmh = -1; public String notice = ""; private long noticeUntil; public String modelNote = ""; public String updateLabel = "Mettre à jour Habitacle", updateNote = ""; public boolean updateReady;
+    public boolean phone; public String phoneText = ""; public String title = "", artist = ""; public boolean playing; public float kmh = -1; public String notice = ""; private long noticeUntil; public String modelNote = ""; public String updateLabel = "Mettre à jour Habitacle", updateNote = ""; public boolean updateReady, carSettings;
     private App sheet; private float sheetOpen;
 
     private static final class Hit { int id, arg; float l, t, r, b; }
@@ -149,7 +149,7 @@ public final class Ui {
     private void settings(Canvas c, float o) {
         Light l = light; float pw = Math.min(w * .5f, 640 * u); sx = w - pw + (1 - o) * pw; sr2 = sx + pw; so = o; box(c, sx, -40, sr2 + 60, h + 40, 0, l.panel); int ink = l.panelInk; float top = padT + 112 * u; if (mode == SETTINGS) hit(H_SCRIM, 1, 0, 0, sx, h);
         c.save(); c.clipRect(sx, top - 8 * u, sr2, h); clipT = top - 8 * u; clipB = h; sy = top - scroll; float start = sy;
-        App ce = host.center(); row(c, "App au centre", ce == null ? "Aucune" : ce.label, H_PICK, 0); toggle(c, "Ouvrir CarPlay au démarrage", null, 0, p.autoOpen); toggle(c, "Toucher la voiture ouvre CarPlay", null, 1, p.carTap);
+        if (carSettings) row(c, "Réglages de la voiture", "", H_ACT, CAR_SETTINGS); App ce = host.center(); row(c, "App au centre", ce == null ? "Aucune" : ce.label, H_PICK, 0); toggle(c, "Ouvrir CarPlay au démarrage", null, 0, p.autoOpen); toggle(c, "Toucher la voiture ouvre CarPlay", null, 1, p.carTap);
         head(c, "Lumière"); float cw = (pw - 2 * 48 * u) / 5; for (int i = 0; i < 5; i++) { float cx = sx + 48 * u + cw * (i + .5f), cy = sy + 40 * u; sky(c, i, cx, cy, 34 * u, p.light == i); label(c, Light.NAMES[i], cx, sy + 108 * u, 20 * u, fText, p.light == i ? ink : l.panelSoft, Paint.Align.CENTER, cw); if (mode == SETTINGS) hit(H_LIGHT, i, cx - cw / 2, sy - 8 * u, cx + cw / 2, sy + 122 * u); } sy += 136 * u;
         head(c, "Voiture"); swatches(c, Prefs.PAINTS, Prefs.PAINT_NAMES, p.paint, H_PAINT); row(c, p.customModel ? "Changer de modèle 3D" : "Importer un modèle 3D", modelNote.length() > 0 ? modelNote : "Fichier .glb", H_ACT, IMPORT); if (p.customModel) { row(c, "Tourner le modèle", "Quart de tour", H_ACT, TURN_MODEL); row(c, "Revenir à l’Aveo", "", H_ACT, RESET_MODEL); } toggle(c, "Rendu allégé", "Sans reflet au sol, pour les autoradios modestes", 2, p.lite);
         head(c, "Bouton CarPlay"); swatches(c, Prefs.SLABS, Prefs.SLAB_NAMES, p.slab, H_SLABC);
