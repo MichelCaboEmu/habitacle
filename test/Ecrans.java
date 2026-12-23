@@ -1,0 +1,7 @@
+import com.habitacle.launcher.*; import java.util.*;
+public class Ecrans { static Banc b; static void h(int H,int m){ b.cal.set(Calendar.HOUR_OF_DAY,H); b.cal.set(Calendar.MINUTE,m); b.ui.time(b.cal); }
+ public static void main(String[] a) throws Exception { new java.io.File("/tmp/s").mkdirs(); b=new Banc(1280,720); b.demoApps(); b.scene.mesh(Banc.car(Banc.A+"aveo_detail.bin"),Banc.car(Banc.A+"aveo_leger.bin"));
+  h(12,42); b.shot("jour"); b.ui.go(Ui.APPS); b.shot("apps"); b.ui.go(Ui.SETTINGS); b.shot("reglages"); b.tap(1000,300); 
+  h(17,18); b.ui.go(Ui.HOME); b.shot("soir"); b.ui.phone=true; b.ui.phoneText="iPhone connecté"; h(21,7); b.shot("nuit"); b.ui.go(Ui.APPS); b.shot("apps_nuit"); b.ui.go(Ui.SETTINGS); b.shot("reglages_nuit"); b.ui.go(Ui.HOME); h(8,2); b.shot("aube");
+  b.p.music=b.p.speed=b.p.shortcuts=true; b.p.favs.add("demo.app1/Main"); b.p.favs.add("demo.app6/Main"); b.p.favs.add("demo.app4/Main"); b.ui.title="Un très long titre de morceau"; b.ui.artist="Artiste"; b.ui.playing=true; b.ui.kmh=87.4f; h(14,30); b.shot("options");
+  b.ui.updateReady=true; b.ui.updateLabel="Installer la version 1.3"; b.ui.updateNote="2,7 Mo"; b.shot("maj_accueil"); h(21,7); b.shot("maj_accueil_nuit"); b.ui.go(Ui.SETTINGS); b.shot("maj_haut"); for(int i=0;i<6;i++){ b.ui.touch(0,900,600); for(int k=1;k<10;k++){ b.t+=16; b.ui.touch(2,900,600-k*50); } b.t+=200; b.ui.touch(1,900,150); b.frame(); } for(int i=0;i<200;i++){ b.t+=16; b.ui.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(4,4,null))); } b.shot("maj_reglages"); } }

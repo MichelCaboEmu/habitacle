@@ -1,0 +1,221 @@
+package com.habitacle.launcher;
+
+import android.graphics.Bitmap; import android.graphics.Canvas; import android.graphics.Paint; import android.graphics.Path; import android.graphics.RectF; import android.graphics.Typeface;
+import java.util.ArrayList; import java.util.Calendar; import java.util.List;
+
+/** Toute l'interface, dessinée directement : pas de mise en page XML, pas de bibliothèque. */
+public final class Ui {
+    public interface Host {
+        void redraw(); void scene(); void openCenter(); void openApp(App a); void changed(String what); void act(int what); void appInfo(App a); void media(int cmd); long now(); List<App> apps(); App center();
+    }
+    public static final int HOME = 0, APPS = 1, SETTINGS = 2, PICK = 3;
+    public static final int IMPORT = 1, RESET_MODEL = 2, TURN_MODEL = 3, SET_HOME = 4, ANDROID_SETTINGS = 5, NOTIF_ACCESS = 6, UPDATE = 7;
+    // zones tactiles
+    private static final int H_SLAB = 1, H_APPS = 2, H_SET = 3, H_CLOSE = 4, H_APP = 5, H_FAV = 6, H_CAR = 7, H_LIGHT = 10, H_PAINT = 11, H_SLABC = 12, H_TOGGLE = 13, H_ACT = 14, H_PICK = 15, H_MEDIA = 16, H_SHEET = 17, H_SCRIM = 18;
+
+    private final Host host; public final Prefs p; public final Scene scene; public Light light = new Light();
+    private final Typeface fClock, fWide, fText; private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF r = new RectF(); private final Path path = new Path();
+    public float w, h, u; private float padT, padB; private int mode = HOME; private float open; private int shown = HOME; private long lastT;
+    // états venus de l'extérieur
+    public boolean phone; public String phoneText = ""; public String title = "", artist = ""; public boolean playing; public float kmh = -1; public String notice = ""; private long noticeUntil; public String modelNote = ""; public String updateLabel = "Mettre à jour Habitacle", updateNote = ""; public boolean updateReady;
+    private App sheet; private float sheetOpen;
+
+    private static final class Hit { int id, arg; float l, t, r, b; }
+    private final ArrayList<Hit> hits = new ArrayList<Hit>(); private int hitN; private float clipT = -1e9f, clipB = 1e9f;
+    private int pressId = -1, pressArg; private float downX, downY, lastX, lastY, vx, vy; private long downT, moveT; private boolean moved, longDone;
+    private float scroll, scrollMax, fling;
+
+    public Ui(Host host, Prefs p, Scene scene, Typeface clock, Typeface wide, Typeface txt) {
+        this.host = host; this.p = p; this.scene = scene; fClock = clock; fWide = wide; fText = txt; line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); line.setStrokeJoin(Paint.Join.ROUND);
+    }
+    public void size(float w, float h, float padTop, float padBottom) { this.w = w; this.h = h; padT = padTop; padB = padBottom; u = Math.min(w / 1280f, (h - padTop - padBottom) / 720f); clockTexture(); host.scene(); }
+    public int mode() { return mode; }
+
+    // ---------- heure ----------
+    private Calendar cal = Calendar.getInstance(); private String clockShown = ""; private float leave; private boolean leaving;
+    /** l'interface s'efface pendant qu'on monte à bord */
+    public void leave(boolean on) { leaving = on; host.redraw(); }
+    public void time(Calendar c) {
+        cal = c; int d = c.get(Calendar.DAY_OF_YEAR); double hr = c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60.0; Light l = new Light(); l.set(p.light, d, hr, c.get(Calendar.DST_OFFSET) / 3600000.0);
+        light = l; scene.light = l; scene.clockInk(l.ink); clockTexture(); host.scene(); host.redraw();
+    }
+    static final String[] JOURS = {"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"}, MOIS = {"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"};
+    String hour() { int H = cal.get(Calendar.HOUR_OF_DAY), m = cal.get(Calendar.MINUTE); if (!p.h24) { H = H % 12; if (H == 0) H = 12; } return (H < 10 && p.h24 ? "0" : "") + H + ":" + (m < 10 ? "0" : "") + m; }
+    private void clockTexture() {
+        if (w <= 0) return; String s = hour(); String id = s + w + "x" + h; if (id.equals(clockShown)) return; clockShown = id;
+        text.setTypeface(fClock); text.setTextAlign(Paint.Align.LEFT); text.setTextSize(312 * u); text.setLetterSpacing(-.025f);
+        float max = w * .80f, tw = text.measureText(s); if (tw > max) { text.setTextSize(312 * u * max / tw); tw = max; }
+        float cap = text.getTextSize() * .729f; int bw = (int) Math.ceil(tw + 24 * u), bh = (int) Math.ceil(cap + 24 * u);
+        Bitmap b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888); Canvas c = new Canvas(b); text.setColor(0xFFFFFFFF); int k = s.indexOf(':'); float x = 12 * u, base = cap + 12 * u; String a = s.substring(0, k), z = s.substring(k + 1); // les deux-points montent à mi-hauteur : la voiture ne les coupe pas
+        c.drawText(a, x, base, text); x += text.measureText(a); c.drawText(":", x, base - .098f * text.getTextSize(), text); x += text.measureText(":"); c.drawText(z, x, base, text); text.setLetterSpacing(0);
+        scene.clock(b, (w - bw) / 2f, padT + 34 * u, light.ink);
+    }
+
+    // ---------- dessin ----------
+    private void hit(int id, int arg, float l, float t, float rr, float b) {
+        t = Math.max(t, clipT); b = Math.min(b, clipB); if (b <= t) return; Hit k; if (hitN < hits.size()) k = hits.get(hitN); else { k = new Hit(); hits.add(k); } hitN++; k.id = id; k.arg = arg; k.l = l; k.t = t; k.r = rr; k.b = b;
+    }
+    private boolean down(int id, int arg) { return pressId == id && pressArg == arg && !moved; }
+    private static int alpha(int c, float a) { return (c & 0xFFFFFF) | (Math.round(((c >>> 24) & 255) * Math.max(0, Math.min(1, a))) << 24); }
+    private void box(Canvas c, float l, float t, float rr, float b, float rad, int col) { r.set(l, t, rr, b); fill.setStyle(Paint.Style.FILL); fill.setColor(col); c.drawRoundRect(r, rad, rad, fill); }
+    private float label(Canvas c, String s, float x, float y, float size, Typeface f, int col, Paint.Align al, float max) {
+        text.setTypeface(f); text.setTextSize(size); text.setTextAlign(al); text.setColor(col); if (max > 0 && text.measureText(s) > max) { int n = text.breakText(s, true, max - text.measureText("…"), null); s = s.substring(0, Math.max(0, n)).trim() + "…"; }
+        c.drawText(s, x, y, text); return text.measureText(s);
+    }
+    public void draw(Canvas c) {
+        long now = host.now(); float dt = lastT == 0 ? .016f : Math.min(.05f, (now - lastT) / 1000f); lastT = now; boolean run = false; hitN = 0; clipT = -1e9f; clipB = 1e9f;
+        float want = mode == HOME ? 0 : 1; if (scene.instant) open = want; if (Math.abs(open - want) > .002f) { open = want + (open - want) * (float) Math.exp(-dt * 13); run = true; } else { open = want; if (mode == HOME) shown = HOME; }
+        float lw = leaving ? 1 : 0; if (Math.abs(leave - lw) > .004f) { leave = lw + (leave - lw) * (float) Math.exp(-dt * (leaving ? 14 : 8)); run = true; } else leave = lw;
+        float sw = sheet != null ? 1 : 0; if (Math.abs(sheetOpen - sw) > .002f) { sheetOpen = sw + (sheetOpen - sw) * (float) Math.exp(-dt * 16); run = true; } else sheetOpen = sw;
+        if (Math.abs(fling) > 8) { scroll -= fling * dt; fling *= Math.exp(-dt * 3.2f); run = true; } else fling = 0;
+        if (pressId < 0 || !moved) { if (scroll < 0) { scroll = scroll < -1 ? scroll * (float) Math.exp(-dt * 14) : 0; run = true; } else if (scroll > scrollMax) { float o = scroll - scrollMax; scroll = o > 1 ? scrollMax + o * (float) Math.exp(-dt * 14) : scrollMax; run = true; } }
+        if (shown != APPS && shown != PICK || open < 1) home(c, (1 - open * 1.8f) * (1 - leave));
+        if (shown == SETTINGS) settings(c, open); else if (shown == APPS || shown == PICK) apps(c, open);
+        if (sheetOpen > 0) sheet(c, sheetOpen);
+        if (now < noticeUntil) { float a = Math.min(1, (noticeUntil - now) / 250f); text.setTypeface(fText); text.setTextSize(24 * u); float tw = Math.min(w * .8f, text.measureText(notice)); float y = padT + 44 * u; box(c, w / 2 - tw / 2 - 32 * u, y, w / 2 + tw / 2 + 32 * u, y + 64 * u, 16 * u, alpha(light.panel, a)); label(c, notice, w / 2, y + 40 * u, 24 * u, fText, alpha(light.panelInk, a), Paint.Align.CENTER, w * .8f); run = true; }
+        if (!longDone && pressId == H_APP && !moved && now - downT > 480 && shown == APPS && sheet == null) { longDone = true; List<App> l = host.apps(); if (pressArg < l.size()) { sheet = l.get(pressArg); run = true; } } else if (pressId == H_APP && !moved && !longDone) run = true;
+        if (run) host.redraw();
+    }
+    public void say(String s) { notice = s; noticeUntil = host.now() + 3500; host.redraw(); }
+
+    private void home(Canvas c, float a) {
+        if (a <= 0) return; Light l = light; float m = 48 * u, by = h - padB - 36 * u, sh = 104 * u, sl = w / 2 - 250 * u, sr = w / 2 + 250 * u, st = by - sh; int ink = alpha(l.ink, a);
+        if (scene.broken) { label(c, hour(), w / 2, padT + 300 * u, 300 * u, fClock, ink, Paint.Align.CENTER, 0); }
+        if (mode == HOME) hit(H_CAR, 0, w * .20f, padT + 90 * u, w * .80f, st - 6 * u);
+        // CarPlay : la seule surface pleine de l'écran
+        int bg = p.slab == 0 ? l.slab : Prefs.SLABS[p.slab], fg = p.slab == 0 ? l.slabText : (luma(bg) > .42f ? 0xFF10222C : 0xFFFFFFFF); float k = down(H_SLAB, 0) || down(H_CAR, 0) ? .975f : 1;
+        c.save(); c.scale(k, k, w / 2, st + sh / 2); box(c, sl, st, sr, st + sh, 26 * u, alpha(bg, a));
+        App ce = host.center(); String name = centerName(ce); boolean two = phone && phoneText.length() > 0; float ic = 64 * u;
+        text.setTypeface(fWide); text.setTextSize(42 * u); float nw = Math.min(330 * u, text.measureText(name)); if (two) { text.setTypeface(fText); text.setTextSize(22 * u); nw = Math.max(nw, Math.min(330 * u, text.measureText(phoneText))); }
+        float gap = 22 * u, tot = nw + (ce != null && ce.icon != null ? ic + gap : 0), x = w / 2 - tot / 2;
+        if (ce != null && ce.icon != null) { icon(c, ce, x, st + sh / 2 - ic / 2, ic, a); x += ic + gap; }
+        if (two) { label(c, name, x, st + 51 * u, 38 * u, fWide, alpha(fg, a), Paint.Align.LEFT, 330 * u); label(c, phoneText, x, st + 81 * u, 22 * u, fText, alpha(fg, a * .78f), Paint.Align.LEFT, 330 * u); }
+        else label(c, name, x, st + sh / 2 + 15 * u, 42 * u, fWide, alpha(fg, a), Paint.Align.LEFT, 330 * u);
+        c.restore(); if (mode == HOME) hit(H_SLAB, 0, sl - 20 * u, st - 10 * u, sr + 20 * u, h);
+        // date, à gauche
+        float left = by - 12 * u;
+        if (p.date) { label(c, JOURS[cal.get(Calendar.DAY_OF_WEEK) - 1], m, by - 56 * u, 30 * u, fText, ink, Paint.Align.LEFT, 0); int d = cal.get(Calendar.DAY_OF_MONTH); label(c, (d == 1 ? "1er" : "" + d) + " " + MOIS[cal.get(Calendar.MONTH)], m, by - 16 * u, 30 * u, fText, ink, Paint.Align.LEFT, 0); left = by - 116 * u; }
+        if (p.music) {
+            boolean has = title.length() > 0; float bs = 60 * u, y = left - 6 * u;
+            for (int i = 0; i < 3; i++) { float bx = m - 14 * u + i * (bs + 10 * u); media(c, i, bx + bs / 2, y - bs / 2, alpha(l.ink, a * (has ? 1 : .45f) * (down(H_MEDIA, i) ? .5f : 1))); if (mode == HOME) hit(H_MEDIA, i, bx, y - bs - 6 * u, bx + bs + 6 * u, y + 8 * u); }
+            label(c, has ? artist : "Lance un morceau", m, y - bs - 14 * u, 22 * u, fText, alpha(l.ink, a * .8f), Paint.Align.LEFT, w * .19f); label(c, has ? title : "Pas de musique", m, y - bs - 46 * u, 26 * u, fWide, ink, Paint.Align.LEFT, w * .19f); left = y - bs - 96 * u;
+        }
+        if (p.speed) { String v = kmh < 0 ? "--" : "" + Math.round(kmh); float tw = label(c, v, m, left, 72 * u, fClock, ink, Paint.Align.LEFT, 0); label(c, "km/h", m + tw + 12 * u, left, 24 * u, fText, ink, Paint.Align.LEFT, 0); }
+        // apps et réglages, à droite
+        float bs = 84 * u, ex = w - m + 12 * u; for (int i = 0; i < 2; i++) { float cx = ex - bs / 2 - (1 - i) * (bs + 14 * u), cy = st + sh / 2; int id = i == 0 ? H_APPS : H_SET; box(c, cx - bs / 2, cy - bs / 2, cx + bs / 2, cy + bs / 2, 24 * u, alpha(l.ink, a * (down(id, 0) ? .28f : .13f))); if (i == 0) glyphApps(c, cx, cy, ink); else { glyphSliders(c, cx, cy, ink); if (updateReady) { fill.setStyle(Paint.Style.FILL); fill.setColor(alpha(bg, a)); c.drawCircle(cx + bs / 2 - 8 * u, cy - bs / 2 + 8 * u, 11 * u, fill); } } if (mode == HOME) hit(id, 0, cx - bs / 2 - 7 * u, cy - bs / 2 - 14 * u, i == 0 ? cx + bs / 2 + 7 * u : w, h); }
+        if (p.shortcuts) {
+            int n = 0; for (String key : p.favs) { App f = find(key); if (f == null || n >= 4) continue; float cx = ex - bs / 2 - (1 - n % 2) * (bs + 14 * u), cy = st + sh / 2 - (1 + n / 2) * (bs + 14 * u); if (down(H_FAV, n)) box(c, cx - bs / 2, cy - bs / 2, cx + bs / 2, cy + bs / 2, 24 * u, alpha(l.ink, .2f * a)); icon(c, f, cx - 32 * u, cy - 32 * u, 64 * u, a); if (mode == HOME) hit(H_FAV, p.favs.indexOf(key), cx - bs / 2 - 7 * u, cy - bs / 2 - 7 * u, cx + bs / 2 + 7 * u, cy + bs / 2 + 7 * u); n++; }
+            if (n == 0) { label(c, "Appui long sur une app", w - m, st - 58 * u, 22 * u, fText, alpha(l.ink, a * .8f), Paint.Align.RIGHT, w * .2f); label(c, "pour l’ajouter ici", w - m, st - 28 * u, 22 * u, fText, alpha(l.ink, a * .8f), Paint.Align.RIGHT, w * .2f); }
+        }
+    }
+    static String centerName(App a) { if (a == null) return "Choisir l’app"; String s = (a.pkg + a.label).toLowerCase(); return isLink(s) ? "CarPlay" : a.label; }
+    static boolean isLink(String s) { return s.contains("zlink") || s.contains("tlink") || s.contains("carplay") || s.contains("autokit") || s.contains("phonemirror") || s.contains("carlink") || s.contains("speedplay"); }
+    private App find(String key) { for (App a : host.apps()) if (a.key().equals(key)) return a; return null; }
+    private void icon(Canvas c, App a, float x, float y, float s, float al) { if (a.icon == null) return; r.set(x, y, x + s, y + s); fill.setColor(0xFF000000); fill.setAlpha(Math.round(255 * Math.max(0, Math.min(1, al)))); c.drawBitmap(a.icon, null, r, fill); fill.setAlpha(255); }
+    private static float luma(int c) { return .2126f * Light.lin(c, 16) + .7152f * Light.lin(c, 8) + .0722f * Light.lin(c, 0); }
+    private void glyphApps(Canvas c, float x, float y, int col) { fill.setStyle(Paint.Style.FILL); for (int i = 0; i < 9; i++) { float cx = x + (i % 3 - 1) * 14.5f * u, cy = y + (i / 3 - 1) * 14.5f * u; box(c, cx - 4.6f * u, cy - 4.6f * u, cx + 4.6f * u, cy + 4.6f * u, 2.6f * u, col); } }
+    private void glyphSliders(Canvas c, float x, float y, int col) { line.setColor(col); line.setStrokeWidth(3.6f * u); float[] k = {-7, 8}; for (int i = 0; i < 2; i++) { float yy = y + (i * 2 - 1) * 9.5f * u, kx = x + k[i] * u; c.drawLine(x - 19 * u, yy, kx - 6.5f * u, yy, line); c.drawLine(kx + 6.5f * u, yy, x + 19 * u, yy, line); c.drawCircle(kx, yy, 6.5f * u, line); } }
+    private void glyphClose(Canvas c, float x, float y, int col) { line.setColor(col); line.setStrokeWidth(4 * u); float d = 12 * u; c.drawLine(x - d, y - d, x + d, y + d, line); c.drawLine(x - d, y + d, x + d, y - d, line); }
+    private void tri(Canvas c, float x, float y, float s, float dir, int col) { path.reset(); path.moveTo(x + s * dir, y); path.lineTo(x - s * .7f * dir, y - s); path.lineTo(x - s * .7f * dir, y + s); path.close(); fill.setStyle(Paint.Style.FILL); fill.setColor(col); c.drawPath(path, fill); }
+    private void media(Canvas c, int i, float x, float y, int col) {
+        if (i == 1) { if (playing) { box(c, x - 12 * u, y - 15 * u, x - 4 * u, y + 15 * u, 2 * u, col); box(c, x + 4 * u, y - 15 * u, x + 12 * u, y + 15 * u, 2 * u, col); } else tri(c, x + 2 * u, y, 16 * u, 1, col); }
+        else { float d = i == 0 ? -1 : 1; tri(c, x, y, 12 * u, d, col); box(c, x + d * 13 * u - 2 * u, y - 12 * u, x + d * 13 * u + 2 * u, y + 12 * u, 1.5f * u, col); }
+    }
+
+    // ---------- applications ----------
+    private void apps(Canvas c, float o) {
+        Light l = light; float dy = (1 - o) * 46 * u; c.drawColor(alpha(l.panel, o)); int ink = alpha(l.panelInk, o); List<App> list = host.apps(); boolean pick = shown == PICK;
+        float m = 64 * u, top = padT + 112 * u; int cols = Math.max(4, Math.min(8, (int) ((w - 2 * m) / (180 * u)))); float cw = (w - 2 * m) / cols, rh = 172 * u; int rows = (list.size() + cols - 1) / cols; scrollMax = Math.max(0, rows * rh + 40 * u - (h - padB - top));
+        c.save(); c.clipRect(0, top - 6 * u, w, h); clipT = top - 6 * u; clipB = h;
+        for (int i = 0; i < list.size(); i++) {
+            App a = list.get(i); float x = m + (i % cols) * cw, y = top + 14 * u + (i / cols) * rh - scroll + dy; if (y > h || y + rh < top) continue; float cx = x + cw / 2, s = 92 * u; boolean on = pick && host.center() != null && host.center().key().equals(a.key());
+            float k = down(H_APP, i) ? .94f : 1; if (on) box(c, cx - cw / 2 + 10 * u, y - 10 * u, cx + cw / 2 - 10 * u, y + rh - 22 * u, 24 * u, alpha(l.panelLine, o * 1f));
+            icon(c, a, cx - s * k / 2, y + 4 * u + s * (1 - k) / 2, s * k, o); label(c, a.label, cx, y + 128 * u, 22 * u, fText, ink, Paint.Align.CENTER, cw - 24 * u); if (mode == shown) hit(H_APP, i, x, y - 8 * u, x + cw, y + rh - 10 * u);
+        }
+        if (list.isEmpty()) label(c, "Lecture des applications…", w / 2, h / 2, 26 * u, fText, ink, Paint.Align.CENTER, 0);
+        c.restore(); clipT = -1e9f; clipB = 1e9f;
+        label(c, pick ? "Quelle app ouvre CarPlay ?" : "Applications", m + 16 * u, padT + 74 * u, 36 * u, fWide, ink, Paint.Align.LEFT, w * .7f); close(c, o, ink);
+    }
+    private void close(Canvas c, float o, int ink) { float x = w - 76 * u, y = padT + 60 * u, s = 38 * u; box(c, x - s, y - s, x + s, y + s, 22 * u, alpha(light.panelInk, o * (down(H_CLOSE, 0) ? .22f : .10f))); glyphClose(c, x, y, ink); if (mode == shown) hit(H_CLOSE, 0, x - 60 * u, 0, w, y + 56 * u); }
+    private void sheet(Canvas c, float o) {
+        Light l = light; if (sheet == null) return; c.drawColor(alpha(0xFF000000, o * .45f)); if (o > .5f) hit(H_SCRIM, 0, 0, 0, w, h); float sw = 620 * u, sh = 300 * u, x = w / 2 - sw / 2, y = h / 2 - sh / 2 + (1 - o) * 30 * u; box(c, x, y, x + sw, y + sh, 28 * u, alpha(l.panel, o)); int ink = alpha(l.panelInk, o);
+        icon(c, sheet, x + 34 * u, y + 30 * u, 64 * u, o); label(c, sheet.label, x + 120 * u, y + 74 * u, 32 * u, fWide, ink, Paint.Align.LEFT, sw - 160 * u); boolean fav = p.favs.contains(sheet.key()); String[] t = {fav ? "Retirer de l’accueil" : "Ajouter à l’accueil", "Infos sur l’application"};
+        for (int i = 0; i < 2; i++) { float yy = y + (122 + i * 82) * u; box(c, x + 24 * u, yy, x + sw - 24 * u, yy + 70 * u, 18 * u, alpha(l.panelInk, o * (down(H_SHEET, i) ? .2f : .08f))); label(c, t[i], x + 52 * u, yy + 44 * u, 26 * u, fText, ink, Paint.Align.LEFT, 0); if (o > .5f) hit(H_SHEET, i, x + 24 * u, yy, x + sw - 24 * u, yy + 76 * u); }
+    }
+
+    // ---------- réglages ----------
+    private float sy, sx, sr2; private float so;
+    private void settings(Canvas c, float o) {
+        Light l = light; float pw = Math.min(w * .5f, 640 * u); sx = w - pw + (1 - o) * pw; sr2 = sx + pw; so = o; box(c, sx, -40, sr2 + 60, h + 40, 0, l.panel); int ink = l.panelInk; float top = padT + 112 * u; if (mode == SETTINGS) hit(H_SCRIM, 1, 0, 0, sx, h);
+        c.save(); c.clipRect(sx, top - 8 * u, sr2, h); clipT = top - 8 * u; clipB = h; sy = top - scroll; float start = sy;
+        App ce = host.center(); row(c, "App au centre", ce == null ? "Aucune" : ce.label, H_PICK, 0); toggle(c, "Ouvrir CarPlay au démarrage", null, 0, p.autoOpen); toggle(c, "Toucher la voiture ouvre CarPlay", null, 1, p.carTap);
+        head(c, "Lumière"); float cw = (pw - 2 * 48 * u) / 5; for (int i = 0; i < 5; i++) { float cx = sx + 48 * u + cw * (i + .5f), cy = sy + 40 * u; sky(c, i, cx, cy, 34 * u, p.light == i); label(c, Light.NAMES[i], cx, sy + 108 * u, 20 * u, fText, p.light == i ? ink : l.panelSoft, Paint.Align.CENTER, cw); if (mode == SETTINGS) hit(H_LIGHT, i, cx - cw / 2, sy - 8 * u, cx + cw / 2, sy + 122 * u); } sy += 136 * u;
+        head(c, "Voiture"); swatches(c, Prefs.PAINTS, Prefs.PAINT_NAMES, p.paint, H_PAINT); row(c, p.customModel ? "Changer de modèle 3D" : "Importer un modèle 3D", modelNote.length() > 0 ? modelNote : "Fichier .glb", H_ACT, IMPORT); if (p.customModel) { row(c, "Tourner le modèle", "Quart de tour", H_ACT, TURN_MODEL); row(c, "Revenir à l’Aveo", "", H_ACT, RESET_MODEL); } toggle(c, "Rendu allégé", "Sans reflet au sol, pour les autoradios modestes", 2, p.lite);
+        head(c, "Bouton CarPlay"); swatches(c, Prefs.SLABS, Prefs.SLAB_NAMES, p.slab, H_SLABC);
+        head(c, "Écran d’accueil"); toggle(c, "Date", null, 3, p.date); toggle(c, "Format 24 heures", null, 4, p.h24); toggle(c, "Musique en cours", null, 5, p.music); toggle(c, "Vitesse GPS", null, 6, p.speed); toggle(c, "Raccourcis d’apps", null, 7, p.shortcuts); toggle(c, "Masquer les barres Android", null, 8, p.full);
+        head(c, "Autoradio"); row(c, updateLabel, updateNote, H_ACT, UPDATE); row(c, "Utiliser comme écran d’accueil", "", H_ACT, SET_HOME); row(c, "Réglages Android", "", H_ACT, ANDROID_SETTINGS); sy += 46 * u; label(c, "Modèle 3D Chevrolet Aveo : _the.render.box_,", sx + 48 * u, sy, 20 * u, fText, l.panelSoft, Paint.Align.LEFT, pw - 96 * u); label(c, "Sketchfab, licence CC Attribution", sx + 48 * u, sy + 28 * u, 20 * u, fText, l.panelSoft, Paint.Align.LEFT, pw - 96 * u); sy += 56 * u;
+        scrollMax = Math.max(0, sy - start - (h - padB - top)); c.restore(); clipT = -1e9f; clipB = 1e9f;
+        label(c, "Réglages", sx + 48 * u, padT + 74 * u, 36 * u, fWide, ink, Paint.Align.LEFT, 0); if (mode == SETTINGS || o > .5f) { float save = w; w = sr2; close(c, 1, ink); w = save; }
+    }
+    private boolean vis(float t, float b) { return b > 0 && t < h; }
+    private void press(Canvas c, int id, int arg, float t, float b) { if (down(id, arg)) box(c, sx + 20 * u, t, sr2 - 20 * u, b, 18 * u, light.panelLine); if (mode == SETTINGS) hit(id, arg, sx, t, sr2, b); }
+    private void head(Canvas c, String s) { sy += 42 * u; label(c, s, sx + 48 * u, sy + 18 * u, 28 * u, fWide, light.panelInk, Paint.Align.LEFT, 0); sy += 46 * u; }
+    private void row(Canvas c, String s, String v, int id, int arg) { float rh = 76 * u; if (vis(sy, sy + rh)) { press(c, id, arg, sy, sy + rh); float vw = v.length() > 0 ? Math.min(200 * u, measure(v, 24 * u)) : 0; label(c, s, sx + 48 * u, sy + 47 * u, 26 * u, fText, light.panelInk, Paint.Align.LEFT, sr2 - sx - 130 * u - vw); if (vw > 0) label(c, v, sr2 - 78 * u, sy + 47 * u, 24 * u, fText, light.panelSoft, Paint.Align.RIGHT, 200 * u); line.setColor(light.panelSoft); line.setStrokeWidth(3 * u); float x = sr2 - 52 * u, y = sy + 38 * u; c.drawLine(x - 4 * u, y - 8 * u, x + 4 * u, y, line); c.drawLine(x + 4 * u, y, x - 4 * u, y + 8 * u, line); } sy += rh; }
+    private float measure(String s, float size) { text.setTypeface(fText); text.setTextSize(size); return text.measureText(s) + 2; }
+    private void toggle(Canvas c, String s, String sub, int arg, boolean on) {
+        float rh = (sub == null ? 76 : 96) * u; if (vis(sy, sy + rh)) { press(c, H_TOGGLE, arg, sy, sy + rh); label(c, s, sx + 48 * u, sy + (sub == null ? 47 : 43) * u, 26 * u, fText, light.panelInk, Paint.Align.LEFT, sr2 - sx - 180 * u); if (sub != null) label(c, sub, sx + 48 * u, sy + 73 * u, 20 * u, fText, light.panelSoft, Paint.Align.LEFT, sr2 - sx - 180 * u);
+            float tw = 68 * u, th = 40 * u, x = sr2 - 48 * u - tw, y = sy + rh / 2 - th / 2; box(c, x, y, x + tw, y + th, th / 2, on ? light.panelInk : Light.mixc(light.panel, light.panelInk, .22f)); fill.setColor(light.panel); c.drawCircle(on ? x + tw - th / 2 : x + th / 2, y + th / 2, th / 2 - 5 * u, fill); } sy += rh;
+    }
+    private void ring(Canvas c, float x, float y, float rad) { line.setColor(light.panelInk); line.setStrokeWidth(3.4f * u); c.drawCircle(x, y, rad + 7 * u, line); }
+    private void sky(Canvas c, int i, float x, float y, float rad, boolean on) {
+        c.save(); path.reset(); path.addCircle(x, y, rad, Path.Direction.CW); c.clipPath(path);
+        if (i == Light.AUTO) { int[] a = Light.swatch(Light.JOUR), b = Light.swatch(Light.NUIT); fill.setStyle(Paint.Style.FILL); fill.setColor(a[1]); c.drawRect(x - rad, y - rad, x, y + rad, fill); fill.setColor(b[1]); c.drawRect(x, y - rad, x + rad, y + rad, fill); }
+        else { int[] a = Light.swatch(i); fill.setStyle(Paint.Style.FILL); for (int k = 0; k < 12; k++) { fill.setColor(Light.mixc(a[0], a[1], k / 11f)); c.drawRect(x - rad, y - rad + k * rad * 1.3f / 12, x + rad, y - rad + (k + 1) * rad * 1.3f / 12 + 1, fill); } fill.setColor(a[2]); c.drawRect(x - rad, y + rad * .3f, x + rad, y + rad, fill); }
+        c.restore(); line.setColor(alpha(light.panelInk, .22f)); line.setStrokeWidth(1.6f * u); c.drawCircle(x, y, rad, line); if (on) ring(c, x, y, rad);
+    }
+    private void swatches(Canvas c, int[] cols, String[] names, int sel, int id) {
+        int n = cols.length; float pw = sr2 - sx - 96 * u, cw = Math.min(pw / n, 92 * u), rad = Math.min(26 * u, cw * .36f), y = sy + 36 * u; for (int i = 0; i < n; i++) { float x = sx + 48 * u + rad + 6 * u + i * cw; if (cols[i] == 0) { fill.setStyle(Paint.Style.FILL); fill.setColor(light.slab); c.drawCircle(x, y, rad, fill); line.setColor(light.panel); line.setStrokeWidth(3 * u); c.drawLine(x, y - rad * .5f, x, y, line); c.drawLine(x, y, x + rad * .36f, y + rad * .2f, line); } else { fill.setStyle(Paint.Style.FILL); fill.setColor(cols[i]); c.drawCircle(x, y, rad, fill); }
+            line.setColor(alpha(light.panelInk, .22f)); line.setStrokeWidth(1.6f * u); c.drawCircle(x, y, rad, line); if (i == sel) ring(c, x, y, rad); if (mode == SETTINGS) hit(id, i, x - cw / 2, sy - 8 * u, x + cw / 2, sy + 82 * u); }
+        if (pw - n * cw > 110 * u) label(c, names[Math.max(0, Math.min(n - 1, sel))], sr2 - 48 * u, y + 8 * u, 24 * u, fText, light.panelSoft, Paint.Align.RIGHT, 0); sy += 92 * u;
+    }
+
+    // ---------- toucher ----------
+    public void go(int m) { if (m == HOME) { mode = HOME; } else { shown = m; mode = m; scroll = 0; } fling = 0; sheet = null; scene.side(m == SETTINGS ? 1 : 0); host.scene(); host.redraw(); }
+    /** retour : vrai si quelque chose s'est fermé */
+    public boolean back() { if (sheet != null) { sheet = null; host.redraw(); return true; } if (mode == PICK) { go(SETTINGS); return true; } if (mode != HOME) { go(HOME); return true; } return false; }
+    private Hit at(float x, float y) { for (int i = hitN - 1; i >= 0; i--) { Hit k = hits.get(i); if (x >= k.l && x < k.r && y >= k.t && y < k.b) return k; } return null; }
+    public void touch(int action, float x, float y) { // 0 posé, 1 levé, 2 bougé, 3 annulé
+        long t = host.now();
+        if (action == 0) { Hit k = at(x, y); pressId = k == null ? 0 : k.id; pressArg = k == null ? 0 : k.arg; downX = lastX = x; downY = lastY = y; downT = moveT = t; moved = longDone = false; vx = vy = 0; if (Math.abs(fling) > 60) { moved = true; } fling = 0; }
+        else if (action == 2 && pressId >= 0) {
+            if (!moved && Math.hypot(x - downX, y - downY) > 16 * u) { moved = true; lastX = x; lastY = y; }
+            if (moved) { float dx = x - lastX, dy = y - lastY, dt = Math.max(1, t - moveT) / 1000f; vx = vx * .6f + dx / dt * .4f; vy = vy * .6f + dy / dt * .4f; if (mode == HOME && pressId == H_CAR || mode == SETTINGS && pressId == H_SCRIM) { scene.drag(-dx / u * .30f); host.scene(); } else if (mode != HOME && pressId != H_SCRIM && sheet == null) { scroll -= (scroll < 0 || scroll > scrollMax) ? dy * .4f : dy; } lastX = x; lastY = y; moveT = t; }
+        } else if (action == 1) { int id = pressId, arg = pressArg; pressId = -1; if (moved) { if (t - moveT < 90) { if (mode == HOME && id == H_CAR || mode == SETTINGS && id == H_SCRIM) { scene.fling(-vx / u * .30f); host.scene(); host.changed("yaw"); } else if (mode != HOME && sheet == null) fling = vy; } else if (id == H_CAR || id == H_SCRIM) host.changed("yaw"); } else if (id > 0 && !longDone) tap(id, arg); }
+        else if (action == 3) pressId = -1;
+        host.redraw();
+    }
+    private void tap(int id, int arg) {
+        switch (id) {
+            case H_CAR: if (p.carTap) center(); break;
+            case H_SLAB: center(); break;
+            case H_APPS: go(APPS); break;
+            case H_SET: go(SETTINGS); break;
+            case H_CLOSE: back(); break;
+            case H_SCRIM: if (sheet != null) sheet = null; else back(); break;
+            case H_APP: { List<App> l = host.apps(); if (arg >= l.size()) break; App a = l.get(arg); if (mode == PICK) { p.center = a.key(); host.changed("center"); go(SETTINGS); } else { host.openApp(a); } break; }
+            case H_FAV: if (arg < p.favs.size()) { App a = find(p.favs.get(arg)); if (a != null) host.openApp(a); } break;
+            case H_LIGHT: p.light = arg; host.changed("light"); break;
+            case H_PAINT: p.paint = arg; host.changed("paint"); break;
+            case H_SLABC: p.slab = arg; host.changed("slab"); break;
+            case H_PICK: go(PICK); break;
+            case H_ACT: host.act(arg); break;
+            case H_MEDIA: host.media(arg); break;
+            case H_SHEET: { App a = sheet; sheet = null; if (a == null) break; if (arg == 1) host.appInfo(a); else { if (!p.favs.remove(a.key())) { while (p.favs.size() >= 4) p.favs.remove(0); p.favs.add(a.key()); p.shortcuts = true; say(a.label + " est sur l’accueil"); } host.changed("favs"); } break; }
+            case H_TOGGLE:
+                switch (arg) { case 0: p.autoOpen ^= true; break; case 1: p.carTap ^= true; break; case 2: p.lite ^= true; break; case 3: p.date ^= true; break; case 4: p.h24 ^= true; break; case 5: p.music ^= true; break; case 6: p.speed ^= true; break; case 7: p.shortcuts ^= true; break; case 8: p.full ^= true; break; }
+                host.changed("toggle" + arg); break;
+        }
+    }
+    private void center() { if (host.center() == null) go(PICK); else host.openCenter(); }
+}
