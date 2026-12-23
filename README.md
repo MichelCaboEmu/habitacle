@@ -1,32 +1,56 @@
-# Habitacle
+# Habitacle, version expérimentale
 
-Écran d'accueil Android pour autoradio, centré sur CarPlay (ZLink), avec une Chevrolet Aveo en 3D. Android 5.0 ou plus récent.
+Tu es sur la branche `experimental` : les nouveautés y sont essayées avant de rejoindre la version stable, qui reste sur la branche [`main`](https://github.com/MichelCaboEmu/habitacle).
 
-![Écran d'accueil](apercu.jpg)
+Habitacle est un écran d'accueil Android pour autoradio, centré sur CarPlay (ZLink), avec une Chevrolet Aveo en 3D. Android 5.0 ou plus récent.
+
+![Animation de démarrage, personnalisation, porte ouverte et mode nuit complet](apercu-experimental.jpg)
 
 ## Installer
 
-La première fois, télécharge l'APK du dossier [`publication/`](publication) et installe-le sur l'autoradio, par clé USB ou par ADB :
+**[Télécharger Habitacle 1.4-exp1](https://github.com/MichelCaboEmu/habitacle/raw/experimental/publication-experimentale/Habitacle-1.4-exp1.apk)**, avec le navigateur de l'autoradio, par clé USB ou par ADB :
 
     adb connect ADRESSE_DE_L_AUTORADIO:5555
-    adb install -r Habitacle-VERSION.apk
+    adb install -r Habitacle-1.4-exp1.apk
+
+C'est une autre appli, « Habitacle exp. ». Elle s'installe à côté de la version stable, avec ses propres réglages et ses propres mises à jour, et ne la remplace jamais. Au prochain appui sur le bouton d'accueil, Android demande laquelle utiliser. Pour revenir en arrière, désinstalle « Habitacle exp. ».
 
 Ensuite, Habitacle cherche lui-même une nouvelle version à l'ouverture puis toutes les heures. Quand il en trouve une, un point apparaît sur le bouton des réglages. Dans **Réglages > Autoradio**, touche **Installer la version…** puis confirme. L'autoradio doit être connecté à Internet.
 
+## Ce qui est nouveau
+
+- **Animation de démarrage.** Quand tu mets le contact, les phares s'allument et la caméra fait le tour de l'Aveo. Toucher l'écran l'écourte. Elle se coupe dans les réglages.
+- **Personnaliser l'Aveo.** Peinture, 4 modèles de jantes, 4 teintes de vitres, 4 styles de bandes et la plaque, avec le texte de ton choix.
+- **Mode nuit complet.** Écran noir avec l'heure et le bouton CarPlay : jamais, la nuit ou toujours. Toucher l'écran rallume tout pendant quelques secondes.
+- **Portes et marche arrière.** La porte ouverte s'ouvre aussi sur la voiture en 3D, si le boîtier de la voiture transmet l'information à l'autoradio.
+
+### Apprendre les portes
+
+Chaque boîtier CAN a son propre langage. Habitacle apprend donc le tien en regardant ce qui change quand tu ouvres une porte.
+
+1. Contact mis, moteur arrêté, au point mort, tout fermé.
+2. **Réglages > Portes et recul > Apprendre, porte par porte**, puis suis l'écran. Un bip : c'est vu, referme. Deux bips : c'est enregistré.
+3. Si rien n'arrive, active **Écoute directe du boîtier** et recommence. Si rien ne vient encore, ouvre **Relevé à photographier** : cette page montre tout ce que l'autoradio reçoit.
+
+Habitacle ne fait qu'écouter : il demande à l'appli du boîtier une copie de ses messages, et n'envoie aucune commande à la voiture.
+
 ## Publier une nouvelle version
 
-1. Augmente `versionCode` et `versionName` dans `app/AndroidManifest.xml`.
+La branche git décide de la variante. `VARIANTE=stable` ou `VARIANTE=experimental` permet de la forcer.
+
+1. Augmente le numéro : `CODE` et `NOM` dans `app/experimental/version` pour l'expérimentale, `versionCode` et `versionName` dans `app/AndroidManifest.xml` pour la stable.
 2. Lance `CLE=chemin/habitacle.keystore CLE_PASSE=… ./publier.sh`.
-3. Envoie le résultat sur la branche `main`.
+3. Envoie le résultat sur la branche `experimental` pour l'expérimentale, `main` pour la stable.
 
 La clé de signature n'est pas dans ce dépôt et ne doit jamais y être. Android refuse toute mise à jour signée avec une autre clé.
 
 ## Le code
 
 - `app/` : l'application (Java natif, sans bibliothèque) et ses ressources.
-- `publication/` : l'APK et `version.json`, que l'autoradio lit pour se mettre à jour.
-- `car/` : les scripts qui préparent la voiture. `obj.py` lit le modèle, `aveo.py` règle l'échelle et les matières, `lod.py` retire les parties cachées et allège, `bake_aveo.py` calcule les ombres. `build.py` et `bake.py` produisent l'ancienne citadine générique.
-- `test/` : le banc d'essai, qui exécute l'interface, la 3D et le téléchargement sur un ordinateur (`test/run.sh Gestes`, `test/run.sh MiseAJour`).
+- `app/experimental/` : le nom, l'icône et le numéro de la version expérimentale.
+- `publication/` et `publication-experimentale/` : l'APK et `version.json`, que l'autoradio lit pour se mettre à jour.
+- `car/` : les scripts qui préparent la voiture. `obj.py` lit le modèle, `aveo.py` règle l'échelle et les matières, `lod.py` retire les parties cachées et allège, `bake_aveo.py` calcule les ombres. `pieces.py` sépare les portes, le coffre, le capot, les vitres et les jantes, `jantes.py` dessine les trois autres jantes. `build.py` et `bake.py` produisent l'ancienne citadine générique.
+- `test/` : le banc d'essai, qui exécute l'interface, la 3D et le téléchargement sur un ordinateur (`test/run.sh Gestes`, `MiseAJour`, `Scenarios`, et `Portes` qui simule 6 boîtiers CAN).
 - `build.sh` : construit l'APK sous Ubuntu (paquets aapt, dalvik-exchange, zipalign, apksigner, android-sdk-platform-23).
 
 ## Crédits

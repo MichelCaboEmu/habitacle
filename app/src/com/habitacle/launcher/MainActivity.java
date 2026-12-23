@@ -24,8 +24,8 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); sp = getSharedPreferences("habitacle", MODE_PRIVATE); p = load(); getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0);
-        scene = new Scene(this); scene.paint = Prefs.PAINTS[p.paint]; scene.lite = p.lite; scene.yaw(p.yaw); if (!started) scene.arrive();
-        panel = new Ui(this, p, scene, face("horloge"), face("large"), face("texte"));
+        scene = new Scene(this); p.dress(scene); scene.lite = p.lite; scene.yaw(p.yaw); if (!started) { if (p.film) { scene.film(); lastFilm = SystemClock.elapsedRealtime(); } else scene.arrive(); }
+        panel = new Ui(this, p, scene, face("horloge"), face("large"), face("texte")); scene.plate(panel.plate()); panel.can.load(p.signals); panel.can.direct = p.direct; car = new CanLink(this, panel.can, ui, new Runnable() { @Override public void run() { if (panel.mode() == Ui.DOORS) later(60); else redraw(); } });
         gl = new GLSurfaceView(this); gl.setEGLContextClientVersion(2); gl.getHolder().setFormat(android.graphics.PixelFormat.RGBX_8888); gl.setEGLConfigChooser(new Chooser()); gl.setPreserveEGLContextOnPause(true); gl.setRenderer(scene); gl.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         scene.more = new Runnable() { @Override public void run() { gl.requestRender(); } };
         scene.onBroken = new Runnable() { @Override public void run() { ui.post(new Runnable() { @Override public void run() { panel.say("La 3D n’est pas prise en charge par cet autoradio"); } }); } };
@@ -33,26 +33,26 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
         scene.onSlow = new Runnable() { @Override public void run() { ui.post(new Runnable() { @Override public void run() { if (sp.getBoolean("tuned", false)) return; sp.edit().putBoolean("tuned", true).apply(); p.lite = scene.lite = true; save(); scene(); } }); } };
         view = new Panel(this); FrameLayout f = new FrameLayout(this); f.addView(gl, new FrameLayout.LayoutParams(-1, -1)); f.addView(view, new FrameLayout.LayoutParams(-1, -1)); setContentView(f);
         view.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets i) { int t = p.full ? 0 : i.getSystemWindowInsetTop(), bo = p.full ? 0 : i.getSystemWindowInsetBottom(); if (t != insT || bo != insB) { insT = t; insB = bo; if (v.getWidth() > 0) panel.size(v.getWidth(), v.getHeight(), t, bo); redraw(); } return i; } });
-        bars(); panel.time(Calendar.getInstance()); loadCar(); loadApps();
+        bars(); panel.time(Calendar.getInstance()); loadCar(); loadRims(); loadApps();
         IntentFilter z = new IntentFilter(ZLINK); registerReceiver(link, z);
-        IntentFilter pk = new IntentFilter(Intent.ACTION_PACKAGE_ADDED); pk.addAction(Intent.ACTION_PACKAGE_REMOVED); pk.addAction(Intent.ACTION_PACKAGE_CHANGED); pk.addDataScheme("package"); registerReceiver(packages, pk); shown = this; showUpdate("");
+        IntentFilter pk = new IntentFilter(Intent.ACTION_PACKAGE_ADDED); pk.addAction(Intent.ACTION_PACKAGE_REMOVED); pk.addAction(Intent.ACTION_PACKAGE_CHANGED); pk.addDataScheme("package"); registerReceiver(packages, pk); IntentFilter key = new IntentFilter(Intent.ACTION_SCREEN_ON); key.addAction(Intent.ACTION_SCREEN_OFF); for (String[] l : new String[][]{KEY_ON, KEY_OFF}) for (String a : l) key.addAction(a); registerReceiver(ignition, key); shown = this; showUpdate("");
     }
     private Typeface face(String n) { try { return Typeface.createFromAsset(getAssets(), "fonts/" + n + ".ttf"); } catch (RuntimeException e) { return Typeface.DEFAULT; } }
-    @Override protected void onDestroy() { unregisterReceiver(link); unregisterReceiver(packages); if (shown == this) shown = null; if (checking) lastTry = -RETRY; ui.removeCallbacksAndMessages(null); super.onDestroy(); }
+    @Override protected void onDestroy() { car.stop(); unregisterReceiver(link); unregisterReceiver(packages); unregisterReceiver(ignition); if (shown == this) shown = null; if (checking) lastTry = -RETRY; ui.removeCallbacksAndMessages(null); super.onDestroy(); }
     @Override protected void onStart() { super.onStart(); IntentFilter t = new IntentFilter(Intent.ACTION_TIME_TICK); t.addAction(Intent.ACTION_TIME_CHANGED); t.addAction(Intent.ACTION_TIMEZONE_CHANGED); t.addAction(Intent.ACTION_DATE_CHANGED); registerReceiver(clock, t); panel.time(Calendar.getInstance()); }
     @Override protected void onStop() { unregisterReceiver(clock); super.onStop(); }
     @Override protected void onResume() {
-        super.onResume(); visible = true; launching = false; gl.onResume(); bars(); panel.time(Calendar.getInstance()); if (resumedOnce) scene.dive(0); panel.leave(false); resumedOnce = true; watchMedia(); watchSpeed(); scene(); lookForUpdate(false);
+        super.onResume(); visible = true; launching = false; long t = SystemClock.elapsedRealtime(); if (asleep > 0 && t - asleep >= 120000) { asleep = 0; due = t; } if (due > 0 && t - due < 15000) film(); gl.onResume(); bars(); panel.time(Calendar.getInstance()); if (resumedOnce) scene.dive(0); panel.leave(false); resumedOnce = true; panel.settle(); watchMedia(); watchSpeed(); listen(); scene(); lookForUpdate(false);
         if (!started) { started = true; if (p.autoOpen) ui.postDelayed(auto, 2600); }
     }
-    @Override protected void onPause() { visible = false; ui.removeCallbacks(auto); p.yaw = scene.yaw(); save(); gl.onPause(); stopSpeed(); super.onPause(); }
+    @Override protected void onPause() { visible = false; ui.removeCallbacks(auto); p.yaw = scene.yaw(); save(); gl.onPause(); stopSpeed(); listen(); super.onPause(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) bars(); }
     @Override public void onBackPressed() { panel.back(); }   // un écran d'accueil ne se ferme pas
     /** molette ou touche OK : ouvre CarPlay depuis l'accueil */
     @Override public boolean onKeyUp(int k, KeyEvent e) { if ((k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) && panel.mode() == Ui.HOME) { ui.removeCallbacks(auto); openCenter(); return true; } return super.onKeyUp(k, e); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (panel.mode() != Ui.HOME) panel.go(Ui.HOME); }
-    @Override public boolean dispatchTouchEvent(MotionEvent e) { ui.removeCallbacks(auto); return super.dispatchTouchEvent(e); }
-    private final Runnable auto = new Runnable() { @Override public void run() { if (visible && panel.mode() == Ui.HOME && center() != null) openCenter(); } };
+    @Override public boolean dispatchTouchEvent(MotionEvent e) { if (!scene.filming()) ui.removeCallbacks(auto); return super.dispatchTouchEvent(e); }
+    private final Runnable auto = new Runnable() { @Override public void run() { if (scene.filming()) ui.postDelayed(this, 200); else if (visible && panel.mode() == Ui.HOME && center() != null) openCenter(); } };
     private void bars() { int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION; if (p.full) f |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY; getWindow().getDecorView().setSystemUiVisibility(f); view.requestApplyInsets(); }
 
     // ---------- récepteurs ----------
@@ -64,9 +64,23 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
         panel.phoneText = m != null && m.toLowerCase().contains("carplay") ? "iPhone connecté" : "Téléphone connecté"; redraw(); if (!was && panel.phone && s.equals("CONNECTED") && p.autoOpen && visible && panel.mode() == Ui.HOME) ui.postDelayed(auto, 600);
     } };
 
+    // ---------- contact, portes ----------
+    private static final String[] KEY_ON = {"xy.android.acc.on", "com.xyauto.broadcast.ACC_ON", "autochips.intent.action.QB_POWERON"}, KEY_OFF = {"xy.android.acc.off", "com.xyauto.broadcast.ACC_OFF", "autochips.intent.action.QB_POWEROFF"};
+    private CanLink car; private long asleep, due; private static long lastFilm = -60000;
+    /** Le contact est annoncé par l'autoradio ; à défaut, l'écran qui se rallume après deux minutes d'arrêt en tient lieu. */
+    private final BroadcastReceiver ignition = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
+        String a = String.valueOf(i.getAction()); long t = SystemClock.elapsedRealtime(); boolean screen = a.equals(Intent.ACTION_SCREEN_ON); for (String k : KEY_OFF) if (k.equals(a)) { asleep = t - 120000; return; } if (a.equals(Intent.ACTION_SCREEN_OFF)) { if (asleep == 0) asleep = t; return; }
+        if (screen && (asleep == 0 || t - asleep < 120000)) { asleep = 0; return; } asleep = 0; due = t; if (visible) film();
+    } };
+    private void film() { due = 0; long t = SystemClock.elapsedRealtime(); if (!p.film || scene.filming() || t - lastFilm < 60000) return; lastFilm = t; if (panel.mode() != Ui.HOME) panel.go(Ui.HOME); scene.film(); gl.requestRender(); redraw(); }
+    private void listen() { car.update(visible, p.sense, panel.mode() == Ui.DOORS); }
+    private android.media.ToneGenerator tone; private void beep(int kind) { try { if (tone == null) tone = new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 80); tone.startTone(kind); } catch (RuntimeException e) { tone = null; /* sans le son, l'écran suffit */ } }
+
     // ---------- Ui.Host ----------
+    private final Runnable again = new Runnable() { @Override public void run() { redraw(); } }; private long nextDraw;
+    @Override public void later(long ms) { long t = SystemClock.uptimeMillis() + ms; if (nextDraw > SystemClock.uptimeMillis() && nextDraw <= t) return; nextDraw = t; ui.removeCallbacks(again); ui.postDelayed(again, ms); }
     @Override public void redraw() { if (Looper.myLooper() == Looper.getMainLooper()) view.postInvalidateOnAnimation(); else view.postInvalidate(); }
-    @Override public void scene() { gl.requestRender(); }
+    @Override public void scene() { if (!panel.black()) gl.requestRender(); }
     @Override public long now() { return SystemClock.uptimeMillis(); }
     @Override public List<App> apps() { return apps; }
     @Override public App center() { return center; }
@@ -83,20 +97,22 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
     @Override public void openApp(App a) { Intent i = intentFor(a); if (i != null) start(i); }
     @Override public void appInfo(App a) { start(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", a.pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
     @Override public void changed(String what) {
-        if (what.equals("light") || what.equals("toggle4")) panel.time(Calendar.getInstance()); if (what.equals("paint")) scene.paint = Prefs.PAINTS[p.paint]; if (what.equals("toggle2")) scene.lite = p.lite; if (what.equals("center")) pickCenter(); if (what.equals("yaw")) p.yaw = scene.yaw(); if (what.equals("toggle8")) bars();
+        if (what.equals("light") || what.equals("toggle4")) panel.time(Calendar.getInstance()); if (what.equals("paint") || what.equals("look") || what.equals("rim")) p.dress(scene); if (what.equals("rim")) loadRims(); if (what.equals("plate")) scene.plate(panel.plate()); if (what.equals("signals")) p.signals = panel.can.save(); if (what.equals("toggle2")) scene.lite = p.lite; if (what.equals("center")) pickCenter(); if (what.equals("yaw")) p.yaw = scene.yaw(); if (what.equals("toggle8")) bars();
         if (what.equals("toggle5") && p.music) { watchMedia(); if (!mediaAllowed()) { panel.say("Autorise Habitacle à lire la musique en cours"); ui.postDelayed(new Runnable() { @Override public void run() { act(Ui.NOTIF_ACCESS); } }, 1200); } }
         if (what.equals("toggle6")) { if (p.speed && Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.ACCESS_FINE_LOCATION") != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{"android.permission.ACCESS_FINE_LOCATION"}, ASK_GPS); else watchSpeed(); }
+        if (what.equals("toggle11")) p.direct = panel.can.direct; if (what.equals("mode") || what.equals("signals") || what.equals("toggle10") || what.equals("toggle11")) listen(); if (what.equals("toggle11") && p.direct) panel.say(car.near() ? "Écoute directe en marche" : "Cet autoradio refuse l’écoute directe");
         save(); scene(); redraw();
     }
     @Override public void onRequestPermissionsResult(int c, String[] n, int[] r) { if (c == ASK_GPS) { if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) watchSpeed(); else { p.speed = false; save(); panel.say("Sans accès au GPS, la vitesse reste masquée"); } } }
     @Override public void act(int what) {
-        if (what == Ui.IMPORT) { try { startActivityForResult(Intent.createChooser(new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), "Modèle 3D (.glb)"), PICK_GLB); } catch (ActivityNotFoundException e) { File f = drop(); if (f != null && f.exists()) importGlb(Uri.fromFile(f), 0); else panel.say("Copie ton fichier ici : Android/data/com.habitacle.launcher/files/voiture.glb"); } }
+        if (what == Ui.IMPORT) { try { startActivityForResult(Intent.createChooser(new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), "Modèle 3D (.glb)"), PICK_GLB); } catch (ActivityNotFoundException e) { File f = drop(); if (f != null && f.exists()) importGlb(Uri.fromFile(f), 0); else panel.say("Copie ton fichier ici : Android/data/" + getPackageName() + "/files/voiture.glb"); } }
         else if (what == Ui.TURN_MODEL) importGlb(null, (sp.getInt("turns", 0) + 1) & 3);
         else if (what == Ui.RESET_MODEL) { p.customModel = false; save(); panel.modelNote = ""; loadCar(); }
         else if (what == Ui.SET_HOME) { if (!start(new Intent(Settings.ACTION_HOME_SETTINGS))) start(new Intent(Settings.ACTION_SETTINGS)); }
         else if (what == Ui.ANDROID_SETTINGS) start(new Intent(Settings.ACTION_SETTINGS));
         else if (what == Ui.NOTIF_ACCESS) start(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
         else if (what == Ui.CAR_SETTINGS) { if (carSettings != null) openApp(carSettings); }
+        else if (what == Ui.BEEP) beep(android.media.ToneGenerator.TONE_PROP_BEEP); else if (what == Ui.BEEP2) beep(android.media.ToneGenerator.TONE_PROP_BEEP2);
         else if (what == Ui.UPDATE) { if (update == null) lookForUpdate(true); else installUpdate(); }
         redraw();
     }
@@ -133,6 +149,7 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
         try { scene.mesh(null, read(getAssets().open("aveo_leger.bin"))); gl.requestRender(); // la version légère s'affiche tout de suite
             scene.mesh(read(getAssets().open("aveo_detail.bin")), null); gl.requestRender(); } catch (IOException e) { /* ressource absente : l'accueil marche sans voiture */ }
     } }.start(); }
+    private void loadRims() { final int k = p.rim; new Thread("jantes") { @Override public void run() { try { Mesh m = k == 0 ? null : read(getAssets().open("jante" + k + ".bin")); if (k == p.rim) scene.rims(m); gl.requestRender(); } catch (IOException e) { /* ressource absente : les jantes d'origine restent */ } } }.start(); }
     private static Mesh read(InputStream i) throws IOException { DataInputStream d = new DataInputStream(new BufferedInputStream(i, 1 << 16)); try { return Mesh.read(d); } finally { d.close(); } }
     @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == PICK_GLB && r == RESULT_OK && d != null && d.getData() != null) importGlb(d.getData(), 0); }
     private void importGlb(final Uri from, final int turns) {
@@ -157,7 +174,7 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
         if (updating) return; if (update != null && !panel.updateReady) showUpdate(""); if (byHand) { asked = true; showUpdate("Recherche…"); } if (checking) return;
         long t = SystemClock.elapsedRealtime(); if (!byHand && (t - lastOk < EVERY || t - lastTry < RETRY)) return; checking = true; lastTry = t; final int mine = self().versionCode;
         new Thread("version") { @Override public void run() {
-            Update u = null; String err = null; try { u = Update.check(Update.BASE, mine); } catch (IOException e) { err = reason(e); } catch (RuntimeException e) { err = "Recherche impossible"; } final Update found = u; final String bad = err;
+            Update u = null; String err = null; try { u = Update.check(Update.base(getPackageName()), mine); } catch (IOException e) { err = reason(e); } catch (RuntimeException e) { err = "Recherche impossible"; } final Update found = u; final String bad = err;
             ui.post(new Runnable() { @Override public void run() {
                 boolean say = asked; checking = asked = false; if (bad == null) { lastOk = SystemClock.elapsedRealtime(); update = found; } showUpdate("");
                 if (say) panel.say(bad != null ? bad : found == null ? "Habitacle est à jour" : "La version " + found.name + " est prête à installer"); else if (found != null && announced != found.code) panel.say("Habitacle " + found.name + " est disponible dans les réglages"); if (found != null) announced = found.code;
@@ -168,9 +185,9 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
     private void installUpdate() {
         if (updating) return; updating = true; showUpdate("0 %"); final int mine = self().versionCode;
         new Thread("mise à jour") { @Override public void run() {
-            File f = null; String err = null; try { final Update u = Update.check(Update.BASE, mine); // une version plus récente a pu sortir depuis la dernière recherche
+            File f = null; String err = null; try { final Update u = Update.check(Update.base(getPackageName()), mine); // une version plus récente a pu sortir depuis la dernière recherche
                 ui.post(new Runnable() { @Override public void run() { update = u; if (u == null) updateEnd("Habitacle est à jour"); else showUpdate("0 %"); } }); if (u == null) return; f = File.createTempFile("maj", ".apk", getCacheDir());
-                u.download(Update.BASE, f, new Update.Progress() { @Override public void at(final int pc) { ui.post(new Runnable() { @Override public void run() { if (updating) showUpdate(pc < 100 ? pc + " %" : "Installation…"); } }); } });
+                u.download(Update.base(getPackageName()), f, new Update.Progress() { @Override public void at(final int pc) { ui.post(new Runnable() { @Override public void run() { if (updating) showUpdate(pc < 100 ? pc + " %" : "Installation…"); } }); } });
                 try { commit(f); } catch (IOException e) { throw new Update.Problem("Pas assez de place sur l’autoradio"); }
             } catch (IOException e) { err = reason(e); } catch (RuntimeException e) { err = "Installation refusée par l’autoradio"; } if (f != null) f.delete(); final String bad = err; if (bad != null) ui.post(new Runnable() { @Override public void run() { updateEnd(bad); } });
         } }.start();
@@ -204,9 +221,11 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
     private void stopSpeed() { if (gpsOn) { gps.removeUpdates(fix); gpsOn = false; } }
 
     // ---------- divers ----------
+    @Override public long nanos() { return System.nanoTime(); }
     @Override public String text(String n) { try { InputStream i = getAssets().open(n); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[4096]; int k; while ((k = i.read(b)) > 0) o.write(b, 0, k); i.close(); return o.toString("UTF-8"); } catch (IOException e) { throw new RuntimeException(e); } }
-    private Prefs load() { Prefs q = new Prefs(); q.light = sp.getInt("light", q.light); q.paint = Math.min(Prefs.PAINTS.length - 1, sp.getInt("paint", 0)); q.slab = Math.min(Prefs.SLABS.length - 1, sp.getInt("slab", 0)); q.date = sp.getBoolean("date", q.date); q.h24 = sp.getBoolean("h24", q.h24); q.music = sp.getBoolean("music", q.music); q.speed = sp.getBoolean("speed", q.speed); q.shortcuts = sp.getBoolean("shortcuts", q.shortcuts); q.full = sp.getBoolean("full", q.full); q.lite = sp.getBoolean("lite", q.lite); q.autoOpen = sp.getBoolean("autoOpen", q.autoOpen); q.carTap = sp.getBoolean("carTap", q.carTap); q.center = sp.getString("center", ""); q.yaw = sp.getFloat("yaw", q.yaw); q.customModel = sp.getBoolean("customModel", false); for (String s : sp.getString("favs", "").split("\n")) if (s.length() > 0) q.favs.add(s); return q; }
-    private void save() { StringBuilder f = new StringBuilder(); for (String s : p.favs) f.append(s).append('\n'); sp.edit().putInt("light", p.light).putInt("paint", p.paint).putInt("slab", p.slab).putBoolean("date", p.date).putBoolean("h24", p.h24).putBoolean("music", p.music).putBoolean("speed", p.speed).putBoolean("shortcuts", p.shortcuts).putBoolean("full", p.full).putBoolean("lite", p.lite).putBoolean("autoOpen", p.autoOpen).putBoolean("carTap", p.carTap).putString("center", p.center).putFloat("yaw", p.yaw).putBoolean("customModel", p.customModel).putString("favs", f.toString()).apply(); }
+    private int pick(String k, int or, int n) { int v = sp.getInt(k, or); return v < 0 || v >= n ? or : v; }
+    private Prefs load() { Prefs q = new Prefs(); q.light = sp.getInt("light", q.light); q.paint = Math.min(Prefs.PAINTS.length - 1, sp.getInt("paint", 0)); q.slab = Math.min(Prefs.SLABS.length - 1, sp.getInt("slab", 0)); q.date = sp.getBoolean("date", q.date); q.h24 = sp.getBoolean("h24", q.h24); q.music = sp.getBoolean("music", q.music); q.speed = sp.getBoolean("speed", q.speed); q.shortcuts = sp.getBoolean("shortcuts", q.shortcuts); q.full = sp.getBoolean("full", q.full); q.lite = sp.getBoolean("lite", q.lite); q.autoOpen = sp.getBoolean("autoOpen", q.autoOpen); q.carTap = sp.getBoolean("carTap", q.carTap); q.center = sp.getString("center", ""); q.yaw = sp.getFloat("yaw", q.yaw); q.customModel = sp.getBoolean("customModel", false); q.film = sp.getBoolean("film", q.film); q.sense = sp.getBoolean("sense", q.sense); q.direct = sp.getBoolean("direct", false); q.signals = sp.getString("signals", ""); q.plate = sp.getString("plate", q.plate); q.night = pick("night", 0, Prefs.NIGHTS.length); q.rim = pick("rim", 0, Prefs.RIMS.length); q.rimPaint = pick("rimPaint", 0, Prefs.RIM_PAINTS.length); q.tint = pick("tint", q.tint, Prefs.TINTS.length); q.band = pick("band", 0, Prefs.BANDS.length); q.bandPaint = pick("bandPaint", 0, Prefs.BAND_PAINTS.length); for (String s : sp.getString("favs", "").split("\n")) if (s.length() > 0) q.favs.add(s); return q; }
+    private void save() { StringBuilder f = new StringBuilder(); for (String s : p.favs) f.append(s).append('\n'); sp.edit().putInt("light", p.light).putInt("paint", p.paint).putInt("slab", p.slab).putBoolean("date", p.date).putBoolean("h24", p.h24).putBoolean("music", p.music).putBoolean("speed", p.speed).putBoolean("shortcuts", p.shortcuts).putBoolean("full", p.full).putBoolean("lite", p.lite).putBoolean("autoOpen", p.autoOpen).putBoolean("carTap", p.carTap).putString("center", p.center).putFloat("yaw", p.yaw).putBoolean("customModel", p.customModel).putBoolean("film", p.film).putBoolean("sense", p.sense).putBoolean("direct", p.direct).putString("signals", p.signals).putString("plate", p.plate).putInt("night", p.night).putInt("rim", p.rim).putInt("rimPaint", p.rimPaint).putInt("tint", p.tint).putInt("band", p.band).putInt("bandPaint", p.bandPaint).putString("favs", f.toString()).apply(); }
 
     /** Lissage 4× si le GPU le propose, sinon configuration simple. */
     private static final class Chooser implements GLSurfaceView.EGLConfigChooser {

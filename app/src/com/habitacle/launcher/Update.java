@@ -5,7 +5,9 @@ import org.json.JSONException; import org.json.JSONObject;
 
 /** Mise à jour depuis GitHub : lit version.json, télécharge l'APK et vérifie son empreinte. Android vérifie ensuite lui-même la signature. */
 public final class Update {
-    public static final String BASE = "https://raw.githubusercontent.com/MichelCaboEmu/habitacle/main/publication/";
+    private static final String REPO = "https://raw.githubusercontent.com/MichelCaboEmu/habitacle/";
+    /** Chaque appli suit sa propre branche : la version expérimentale n'est jamais proposée à la version stable, ni l'inverse. */
+    public static String base(String pkg) { return REPO + (pkg.endsWith(".experimental") ? "experimental/publication-experimentale/" : "main/publication/"); }
     private static final long MAX = 100L << 20;
     /** Échec dont le message peut être affiché tel quel. */
     public static final class Problem extends IOException { Problem(String m) { super(m); } }

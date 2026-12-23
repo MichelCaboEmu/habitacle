@@ -13,5 +13,6 @@ public class MiseAJour { static int ok, ko; static byte[] apk=new byte[300000]; 
   json=fiche(4,"Habitacle.apk",sha(new byte[1]),apk.length); try{ Update.check(base,3).download(base,f,p->{}); t("empreinte fausse refusée",false); }catch(IOException e){ t("empreinte fausse refusée",!f.exists()); }
   json=fiche(4,"Habitacle.apk",sha(apk),1000); try{ Update.check(base,3).download(base,f,p->{}); t("fichier trop long refusé",false); }catch(IOException e){ t("fichier trop long refusé",!f.exists()); }
   json=fiche(4,"../x.apk",sha(apk),9); t("chemin refusé",err(base,3)!=null); json="<html>"; t("fiche illisible",err(base,3).contains("invalide")); json=fiche(4,"Habitacle.apk",sha(apk),9); status=404; t("rien de publié",err(base,3).contains("Aucune")); status=503; t("serveur en panne",err(base,3).contains("503"));
+  t("canal stable",Update.base("com.habitacle.launcher").endsWith("/habitacle/main/publication/")); t("canal expérimental",Update.base("com.habitacle.launcher.experimental").endsWith("/habitacle/experimental/publication-experimentale/"));
   if(a.length>0){ Update p=Update.parse(new String(Files.readAllBytes(Paths.get(a[0],"version.json")),"UTF-8")); byte[] b=Files.readAllBytes(Paths.get(a[0],p.file)); t("publication cohérente",b.length==p.size&&sha(b).equals(p.sha256)); }
   s.stop(0); System.out.println(ok+" vérifications réussies, "+ko+" échecs"); } }

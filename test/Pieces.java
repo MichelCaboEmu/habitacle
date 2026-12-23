@@ -1,0 +1,11 @@
+import com.habitacle.launcher.*; import java.util.*;
+/** planches de contrôle : pièces mobiles, jantes, vitres, bandes */
+public class Pieces { static Banc b; static void h(int H){ b.cal.set(Calendar.HOUR_OF_DAY,H); b.cal.set(Calendar.MINUTE,7); b.ui.time(b.cal); }
+ static Mesh jante(int n) throws Exception { return Banc.car(Banc.A+"jante"+n+".bin"); }
+ public static void main(String[] a) throws Exception { b=new Banc(1280,720); b.demoApps(); b.scene.mesh(Banc.car(Banc.A+"aveo_detail.bin"),Banc.car(Banc.A+"aveo_leger.bin")); String q=a.length>0?a[0]:"";
+  if(q.equals("")||q.contains("base")){ h(12); b.shot("p_jour"); h(21); b.shot("p_nuit"); b.scene.yaw(205); h(12); b.shot("p_arr"); b.scene.yaw(33); }
+  if(q.equals("")||q.contains("portes")){ int[] m={2,4,8,16,32,64,2|4,2|4|8|16|32|64}; h(12); for(int i=0;i<m.length;i++){ b.scene.doors(m[i]); b.shot("p_o"+i); } h(21); b.scene.doors(2); b.shot("p_n0"); b.scene.doors(32); b.shot("p_n1"); b.scene.doors(0); b.scene.reverse(true); b.shot("p_recul"); h(12); b.shot("p_recul_jour"); b.scene.reverse(false); }
+  if(q.contains("jantes")){ h(12); b.ui.go(Ui.SETTINGS); for(int i=0;i<4;i++){ b.scene.rims(i==0?null:jante(i)); b.scene.rimPaint=new int[]{0,0xFF0E0F11,0xFF3A3E43,0xFF80603A}[i]; b.scene.view(Scene.V_JANTES); b.shot("p_j"+i); b.scene.view(0); } b.ui.go(Ui.HOME); for(int i=1;i<4;i++){ b.scene.rims(jante(i)); b.shot("p_jh"+i); } b.scene.rims(null); b.scene.rimPaint=0; }
+  if(q.contains("bandes")){ h(12); int[] c={0xFF17191C,0xFF9C1F24,0xFF17191C,0xFF17191C}; for(int i=1;i<5;i++){ b.scene.band=i; b.scene.bandPaint=c[i-1]; b.shot("p_b"+i); } b.scene.yaw(205); b.scene.band=1; b.shot("p_b5"); b.scene.yaw(33); b.scene.band=0; for(int i=0;i<4;i++){ b.scene.tint=i; b.scene.yaw(i==2?120:60); b.shot("p_v"+i); } b.scene.tint=1; b.scene.yaw(33); }
+  if(q.contains("film")){ b.scene.instant=false; b.scene.more=new Runnable(){ public void run(){} }; int H=q.contains("nuit")?21:12; h(H); b.scene.film(); int n=0; for(int i=0;i<340;i++){ java.awt.image.BufferedImage im=b.frame(); if(i%9==0&&i<180) javax.imageio.ImageIO.write(im,"png",new java.io.File(String.format("/tmp/s/f_%02d.png",n++))); b.t-=16; } System.out.println("fini : "+!b.scene.filming()+" "+n); }
+ } }
