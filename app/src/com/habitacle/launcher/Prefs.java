@@ -9,6 +9,8 @@ public final class Prefs {
     public String center = ""; public float yaw = Scene.YAW; public final List<String> favs = new ArrayList<String>(); public boolean customModel = false;
     /** animation quand on met le contact ; portes et marche arrière sur l'accueil */
     public boolean sense = true;
+    /** lecteur de musique : pochette et emplacement */
+    public static final int LEFT = 0, MIDDLE = 1, RIGHT = 2; public static final String[] SPOTS = {"À gauche", "Au centre", "À droite"}; public boolean cover = true; public int spot = LEFT;
     /** mode nuit complet : 0 jamais, 1 la nuit, 2 toujours */
     public int night = 0;
     // l'Aveo telle qu'on l'a personnalisée

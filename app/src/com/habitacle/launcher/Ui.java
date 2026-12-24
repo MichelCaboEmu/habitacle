@@ -11,9 +11,9 @@ public final class Ui {
     public static final int HOME = 0, APPS = 1, SETTINGS = 2, PICK = 3, GARAGE = 4, DOORS = 5;
     public static final int IMPORT = 1, RESET_MODEL = 2, TURN_MODEL = 3, SET_HOME = 4, ANDROID_SETTINGS = 5, NOTIF_ACCESS = 6, UPDATE = 7, CAR_SETTINGS = 8, BEEP = 9, BEEP2 = 10;
     // zones tactiles
-    private static final int H_SLAB = 1, H_APPS = 2, H_SET = 3, H_CLOSE = 4, H_APP = 5, H_FAV = 6, H_CAR = 7, H_LIGHT = 10, H_PAINT = 11, H_SLABC = 12, H_TOGGLE = 13, H_ACT = 14, H_PICK = 15, H_MEDIA = 16, H_SHEET = 17, H_SCRIM = 18, H_NIGHT = 19, H_FILM = 20, H_GO = 21, H_WAKE = 22, H_FILMS = 23; // 30 et plus : Garage, 40 et plus : CanPanel
+    static final int H_SLAB = 1, H_APPS = 2, H_SET = 3, H_CLOSE = 4, H_APP = 5, H_FAV = 6, H_CAR = 7, H_LIGHT = 10, H_PAINT = 11, H_SLABC = 12, H_TOGGLE = 13, H_ACT = 14, H_PICK = 15, H_MEDIA = 16, H_SHEET = 17, H_SCRIM = 18, H_NIGHT = 19, H_FILM = 20, H_GO = 21, H_WAKE = 22, H_FILMS = 23, H_SPOT = 24; // 30 et plus : Garage, 40 et plus : CanPanel
 
-    final Host host; public final Can can = new Can(); private final Garage garage = new Garage(this); private final CanPanel doors = new CanPanel(this); public final Prefs p; public final Scene scene; public Light light = new Light();
+    final Host host; public final Can can = new Can(); private final Garage garage = new Garage(this); public final Player player = new Player(this); private final CanPanel doors = new CanPanel(this); public final Prefs p; public final Scene scene; public Light light = new Light();
     final Typeface fClock, fWide, fText; final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     final RectF r = new RectF(); private final Path path = new Path();
     public float w, h, u; float padT, padB; private int mode = HOME; private float open; private int shown = HOME; private long lastT;
@@ -123,21 +123,18 @@ public final class Ui {
         float left = by - 12 * u; String[] car = Can.tell(state());
         if (p.date) { label(c, JOURS[cal.get(Calendar.DAY_OF_WEEK) - 1], m, by - 56 * u, 30 * u, fText, ink, Paint.Align.LEFT, 0); int d = cal.get(Calendar.DAY_OF_MONTH); label(c, (d == 1 ? "1er" : "" + d) + " " + MOIS[cal.get(Calendar.MONTH)], m, by - 16 * u, 30 * u, fText, ink, Paint.Align.LEFT, 0); left = by - 116 * u; }
         if (car != null) { boolean two2 = car[1].length() > 0; if (two2) label(c, car[1], m, left - 4 * u, 30 * u, fText, ink, Paint.Align.LEFT, 0); label(c, car[0], m, left - (two2 ? 44 : 4) * u, 30 * u, fWide, ink, Paint.Align.LEFT, w * .27f); left -= (two2 ? 104 : 64) * u; }
-        if (p.music) {
-            boolean has = title.length() > 0; float bs = 60 * u, y = left - 6 * u;
-            for (int i = 0; i < 3; i++) { float bx = m - 14 * u + i * (bs + 10 * u); media(c, i, bx + bs / 2, y - bs / 2, alpha(l.ink, a * (has ? 1 : .45f) * (down(H_MEDIA, i) ? .5f : 1))); if (mode == HOME) hit(H_MEDIA, i, bx, y - bs - 6 * u, bx + bs + 6 * u, y + 8 * u); }
-            label(c, has ? artist : "Lance un morceau", m, y - bs - 14 * u, 22 * u, fText, alpha(l.ink, a * .8f), Paint.Align.LEFT, w * .19f); label(c, has ? title : "Pas de musique", m, y - bs - 46 * u, 26 * u, fWide, ink, Paint.Align.LEFT, w * .19f); left = y - bs - 96 * u;
-        }
+        if (p.music && p.spot == Prefs.LEFT) left = player.column(c, a, m, left - 6 * u, false, p.speed ? 74 * u : 0); else if (p.music && p.spot == Prefs.MIDDLE) player.band(c, a, st - 14 * u);
         if (p.speed) { String v = kmh < 0 ? "--" : "" + Math.round(kmh); float tw = label(c, v, m, left, 72 * u, fClock, ink, Paint.Align.LEFT, 0); label(c, "km/h", m + tw + 12 * u, left, 24 * u, fText, ink, Paint.Align.LEFT, 0); }
         // apps et réglages, à droite
         float bs = 84 * u, ex = w - m + 12 * u; for (int i = 0; i < 2; i++) { float cx = ex - bs / 2 - (1 - i) * (bs + 14 * u), cy = st + sh / 2; int id = i == 0 ? H_APPS : H_SET; box(c, cx - bs / 2, cy - bs / 2, cx + bs / 2, cy + bs / 2, 24 * u, alpha(l.ink, a * (down(id, 0) ? .28f : .13f))); if (i == 0) glyphApps(c, cx, cy, ink); else { glyphSliders(c, cx, cy, ink); if (updateReady) { fill.setStyle(Paint.Style.FILL); fill.setColor(alpha(bg, a)); c.drawCircle(cx + bs / 2 - 8 * u, cy - bs / 2 + 8 * u, 11 * u, fill); } } if (mode == HOME) hit(id, 0, cx - bs / 2 - 7 * u, cy - bs / 2 - 14 * u, i == 0 ? cx + bs / 2 + 7 * u : w, h); }
-        if (p.shortcuts) {
-            int n = 0; for (String key : p.favs) { App f = find(key); if (f == null || n >= 4) continue; float cx = ex - bs / 2 - (1 - n % 2) * (bs + 14 * u), cy = st + sh / 2 - (1 + n / 2) * (bs + 14 * u); if (down(H_FAV, n)) box(c, cx - bs / 2, cy - bs / 2, cx + bs / 2, cy + bs / 2, 24 * u, alpha(l.ink, .2f * a)); icon(c, f, cx - 32 * u, cy - 32 * u, 64 * u, a); if (mode == HOME) hit(H_FAV, p.favs.indexOf(key), cx - bs / 2 - 7 * u, cy - bs / 2 - 7 * u, cx + bs / 2 + 7 * u, cy + bs / 2 + 7 * u); n++; }
+        int n = 0; if (p.shortcuts) {
+            for (String key : p.favs) { App f = find(key); if (f == null || n >= 4) continue; float cx = ex - bs / 2 - (1 - n % 2) * (bs + 14 * u), cy = st + sh / 2 - (1 + n / 2) * (bs + 14 * u); if (down(H_FAV, n)) box(c, cx - bs / 2, cy - bs / 2, cx + bs / 2, cy + bs / 2, 24 * u, alpha(l.ink, .2f * a)); icon(c, f, cx - 32 * u, cy - 32 * u, 64 * u, a); if (mode == HOME) hit(H_FAV, p.favs.indexOf(key), cx - bs / 2 - 7 * u, cy - bs / 2 - 7 * u, cx + bs / 2 + 7 * u, cy + bs / 2 + 7 * u); n++; }
             if (n == 0) { label(c, "Appui long sur une app", w - m, st - 58 * u, 22 * u, fText, alpha(l.ink, a * .8f), Paint.Align.RIGHT, w * .2f); label(c, "pour l’ajouter ici", w - m, st - 28 * u, 22 * u, fText, alpha(l.ink, a * .8f), Paint.Align.RIGHT, w * .2f); }
         }
+        if (p.music && p.spot == Prefs.RIGHT) player.column(c, a, w - m, st + sh / 2 - bs / 2 - 14 * u - (!p.shortcuts ? 0 : n == 0 ? 72 * u : (n + 1) / 2 * (bs + 14 * u)), true, 0);
     }
     static String centerName(App a) { if (a == null) return "Choisir l’app"; String s = (a.pkg + a.label).toLowerCase(); return isLink(s) ? "CarPlay" : a.label; }
-    static boolean isLink(String s) { return s.contains("zlink") || s.contains("tlink") || s.contains("carplay") || s.contains("autokit") || s.contains("phonemirror") || s.contains("carlink") || s.contains("speedplay"); }
+    static boolean isLink(String s) { return s.contains("zlink") || s.contains("tlink") || s.contains("carplay") || s.contains("autokit") || s.contains("phonemirror") || s.contains("carlink") || s.contains("speedplay") || s.contains("diplay"); }
     private App find(String key) { for (App a : host.apps()) if (a.key().equals(key)) return a; return null; }
     private void icon(Canvas c, App a, float x, float y, float s, float al) { if (a.icon == null) return; r.set(x, y, x + s, y + s); fill.setColor(0xFF000000); fill.setAlpha(Math.round(255 * Math.max(0, Math.min(1, al)))); c.drawBitmap(a.icon, null, r, fill); fill.setAlpha(255); }
     private static float luma(int c) { return .2126f * Light.lin(c, 16) + .7152f * Light.lin(c, 8) + .0722f * Light.lin(c, 0); }
@@ -145,7 +142,7 @@ public final class Ui {
     private void glyphSliders(Canvas c, float x, float y, int col) { line.setColor(col); line.setStrokeWidth(3.6f * u); float[] k = {-7, 8}; for (int i = 0; i < 2; i++) { float yy = y + (i * 2 - 1) * 9.5f * u, kx = x + k[i] * u; c.drawLine(x - 19 * u, yy, kx - 6.5f * u, yy, line); c.drawLine(kx + 6.5f * u, yy, x + 19 * u, yy, line); c.drawCircle(kx, yy, 6.5f * u, line); } }
     private void glyphClose(Canvas c, float x, float y, int col) { line.setColor(col); line.setStrokeWidth(4 * u); float d = 12 * u; c.drawLine(x - d, y - d, x + d, y + d, line); c.drawLine(x - d, y + d, x + d, y - d, line); }
     private void tri(Canvas c, float x, float y, float s, float dir, int col) { path.reset(); path.moveTo(x + s * dir, y); path.lineTo(x - s * .7f * dir, y - s); path.lineTo(x - s * .7f * dir, y + s); path.close(); fill.setStyle(Paint.Style.FILL); fill.setColor(col); c.drawPath(path, fill); }
-    private void media(Canvas c, int i, float x, float y, int col) {
+    void media(Canvas c, int i, float x, float y, int col) {
         if (i == 1) { if (playing) { box(c, x - 12 * u, y - 15 * u, x - 4 * u, y + 15 * u, 2 * u, col); box(c, x + 4 * u, y - 15 * u, x + 12 * u, y + 15 * u, 2 * u, col); } else tri(c, x + 2 * u, y, 16 * u, 1, col); }
         else { float d = i == 0 ? -1 : 1; tri(c, x, y, 12 * u, d, col); box(c, x + d * 13 * u - 2 * u, y - 12 * u, x + d * 13 * u + 2 * u, y + 12 * u, 1.5f * u, col); }
     }
@@ -187,7 +184,8 @@ public final class Ui {
         head(c, "Lumière"); float cw = (pw - 2 * 48 * u) / 5; for (int i = 0; i < 5; i++) { float cx = sx + 48 * u + cw * (i + .5f), cy = sy + 40 * u; sky(c, i, cx, cy, 34 * u, p.light == i); label(c, Light.NAMES[i], cx, sy + 108 * u, 20 * u, fText, p.light == i ? ink : l.panelSoft, Paint.Align.CENTER, cw); if (mode == SETTINGS) hit(H_LIGHT, i, cx - cw / 2, sy - 8 * u, cx + cw / 2, sy + 122 * u); } sy += 136 * u; choice(c, "Mode nuit complet", "Juste l’heure et le bouton CarPlay", Prefs.NIGHTS, p.night, H_NIGHT);
         head(c, "Voiture"); swatches(c, Prefs.PAINTS, Prefs.PAINT_NAMES, p.paint, H_PAINT); if (!p.customModel) row(c, "Personnaliser l’Aveo", "", H_GO, GARAGE); row(c, "Portes et recul", can.known() > 0 ? p.sense ? "Affichés" : "Masqués" : "À régler", H_GO, DOORS); row(c, p.customModel ? "Changer de modèle 3D" : "Importer un modèle 3D", modelNote.length() > 0 ? modelNote : "Fichier .glb", H_ACT, IMPORT); if (p.customModel) { row(c, "Tourner le modèle", "Quart de tour", H_ACT, TURN_MODEL); row(c, "Revenir à l’Aveo", "", H_ACT, RESET_MODEL); } toggle(c, "Rendu allégé", "Sans reflet au sol, pour les autoradios modestes", 2, p.lite);
         head(c, "Bouton CarPlay"); swatches(c, Prefs.SLABS, Prefs.SLAB_NAMES, p.slab, H_SLABC);
-        head(c, "Écran d’accueil"); toggle(c, "Date", null, 3, p.date); toggle(c, "Format 24 heures", null, 4, p.h24); toggle(c, "Musique en cours", null, 5, p.music); toggle(c, "Vitesse GPS", null, 6, p.speed); toggle(c, "Raccourcis d’apps", null, 7, p.shortcuts); toggle(c, "Masquer les barres Android", null, 8, p.full);
+        head(c, "Écran d’accueil"); toggle(c, "Date", null, 3, p.date); toggle(c, "Format 24 heures", null, 4, p.h24); toggle(c, "Vitesse GPS", null, 6, p.speed); toggle(c, "Raccourcis d’apps", null, 7, p.shortcuts); toggle(c, "Masquer les barres Android", null, 8, p.full);
+        head(c, "Musique"); toggle(c, "Musique en cours", "Titre, artiste et commandes sur l’accueil", 5, p.music); if (p.music) { toggle(c, "Pochette", "L’image de l’album, quand l’appli la donne", 12, p.cover); player.spots(c); }
         head(c, "Autoradio"); row(c, updateLabel, updateNote, H_ACT, UPDATE); row(c, "Utiliser comme écran d’accueil", "", H_ACT, SET_HOME); row(c, "Réglages Android", "", H_ACT, ANDROID_SETTINGS); sy += 46 * u; label(c, "Modèle 3D Chevrolet Aveo : _the.render.box_,", sx + 48 * u, sy, 20 * u, fText, l.panelSoft, Paint.Align.LEFT, pw - 96 * u); label(c, "Sketchfab, licence CC Attribution", sx + 48 * u, sy + 28 * u, 20 * u, fText, l.panelSoft, Paint.Align.LEFT, pw - 96 * u); sy += 56 * u;
     }
     private boolean vis(float t, float b) { return b > 0 && t < h; }
@@ -267,9 +265,10 @@ public final class Ui {
             case H_WAKE: awake = host.now() + STAY; host.scene(); break;
             case H_ACT: host.act(arg); break;
             case H_MEDIA: host.media(arg); break;
+            case H_SPOT: p.spot = arg; host.changed("spot"); break;
             case H_SHEET: { App a = sheet; sheet = null; if (a == null) break; if (arg == 1) host.appInfo(a); else { if (!p.favs.remove(a.key())) { while (p.favs.size() >= 4) p.favs.remove(0); p.favs.add(a.key()); p.shortcuts = true; say(a.label + " est sur l’accueil"); } host.changed("favs"); } break; }
             case H_TOGGLE:
-                switch (arg) { case 0: p.autoOpen ^= true; break; case 1: p.carTap ^= true; break; case 2: p.lite ^= true; break; case 3: p.date ^= true; break; case 4: p.h24 ^= true; break; case 5: p.music ^= true; break; case 6: p.speed ^= true; break; case 7: p.shortcuts ^= true; break; case 8: p.full ^= true; break; case 10: p.sense ^= true; break; case 11: can.direct ^= true; break; }
+                switch (arg) { case 0: p.autoOpen ^= true; break; case 1: p.carTap ^= true; break; case 2: p.lite ^= true; break; case 3: p.date ^= true; break; case 4: p.h24 ^= true; break; case 5: p.music ^= true; break; case 6: p.speed ^= true; break; case 7: p.shortcuts ^= true; break; case 8: p.full ^= true; break; case 10: p.sense ^= true; break; case 11: can.direct ^= true; break; case 12: p.cover ^= true; break; }
                 host.changed("toggle" + arg); break;
         }
     }
