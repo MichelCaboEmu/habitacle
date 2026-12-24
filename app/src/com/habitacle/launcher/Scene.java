@@ -32,7 +32,7 @@ public final class Scene implements GLSurfaceView.Renderer {
     private static final float[][] VIEWS = {{0, 3.4f, DIST, 0, 0, .66f}, {58, 2.4f, 5.6f, 1.05f, .45f, .40f}, {180, 3.2f, 4.6f, -1.92f, 0, .80f}, {26, 14f, 10.0f, .15f, 0, .62f}, {114, 5f, 9.4f, -.30f, 0, .78f}, {62, 2.6f, 7.0f, -.05f, .3f, .46f}};
     private volatile int view, look; private float turn, wantTurn; private final float[] cam = VIEWS[0].clone(); private float[] goal = VIEWS[0]; private int aimed;
     // animation de démarrage
-    private static final float FILM = 5.2f; private volatile float film = -1; private volatile boolean filmAsked, hurry, cut; private volatile float shownUi = 1; private float sweep, filmTurn, flash, hold;
+    private static final float FILM = 5.2f; private volatile float film = -1; private volatile boolean filmAsked, hurry, cut; private volatile float shownUi = 1; private float sweep, filmTurn, flash, hold, lead; private volatile float wait;
     private long last; private int w = 1, h = 1; private final Source src;
     private int pc, pb, pt, pf, pg, quad, texClock, texShadow; private float scale; private float[] rect; private final List<int[]> bufs = new ArrayList<int[]>(), light1 = new ArrayList<int[]>();
     private final float[] vp = new float[16], inv = new float[16], eye = new float[3];
@@ -57,7 +57,8 @@ public final class Scene implements GLSurfaceView.Renderer {
     public void snapDive(float d) { wantDive = d; dive = d; }
     public void arrive() { intro = 0; }
     /** Le contact est mis : phares, tour de l'Aveo, puis la lumière du moment se lève. */
-    public void film() { hurry = cut = false; shownUi = 0; filmAsked = true; }
+    /** `dark` : secondes d'attente dans le noir avant les phares */
+    public void film(float dark) { wait = dark; hurry = cut = false; shownUi = 0; filmAsked = true; }
     public boolean filming() { return !broken && !cut && (filmAsked || film >= 0); }
     /** le reste de l'animation défile en accéléré */
     public void hurry() { hurry = true; }
@@ -137,8 +138,8 @@ public final class Scene implements GLSurfaceView.Renderer {
         if (instant) { side = wantSide; dive = wantDive; intro = 1; headBoost = wantDive; spin = 0; film = -1; filmAsked = false; shownUi = 1; turn = wantTurn; System.arraycopy(goal, 1, cam, 1, 5); backLight = reversing ? 1 : 0; for (int i = 1; i < 7; i++) leaf[i] = doors >> i & 1; }
         else {
             if (cut) { film = -1; filmAsked = false; }
-            if (filmAsked) { filmAsked = false; film = 0; hold = 3.5f; intro = 1; spin = 0; float s = wrap(300 - yaw); sweep = s < 180 ? s - 360 : s; dt = 0; }
-            if (film >= 0) { if (hold > 0 && !hurry && (rect == null || bufs.isEmpty() || !single && light1.isEmpty())) hold -= dt; else { hold = 0; film += dt * (hurry ? 7 : 1); } if (film >= FILM) film = -1; run = true; } // rien ne démarre avant que la voiture soit chargée
+            if (filmAsked) { filmAsked = false; film = 0; hold = 3.5f; lead = wait; intro = 1; spin = 0; float s = wrap(300 - yaw); sweep = s < 180 ? s - 360 : s; dt = 0; }
+            if (film >= 0) { if (!hurry && (lead > 0 || hold > 0 && (rect == null || bufs.isEmpty() || !single && light1.isEmpty()))) { hold -= dt; lead -= dt; } else { hold = lead = 0; film += dt * (hurry ? 7 : 1); } if (film >= FILM) film = -1; run = true; } // rien ne démarre avant que la voiture soit chargée
             if (Math.abs(spin) > 1.5f) { yaw = wrap(yaw + spin * dt); spin *= Math.exp(-dt * 2.6f); run = true; } else spin = 0;
             if (Math.abs(side - wantSide) > .001f) { side = ease(side, wantSide, dt, 9); run = true; } else side = wantSide;
             if (Math.abs(dive - wantDive) > .002f) { dive = wantDive > dive ? Math.min(wantDive, dive + dt / .42f) : ease(dive, wantDive, dt, 7); run = true; } else dive = wantDive;

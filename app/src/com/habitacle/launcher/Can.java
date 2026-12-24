@@ -32,7 +32,8 @@ public final class Can {
     /** nombre de messages reçus depuis le début de l'écoute ; dont trames brutes du boîtier */
     public int total, frames;
     /** écoute directe du boîtier demandée ; lignes d'identité pour le relevé */
-    public boolean direct; public String[] info = {};
+    /** pour le relevé : l'autoradio, et ses derniers réveils */
+    public boolean direct; public String[] info = {}, log = {};
 
     // ---------- état ----------
     /** un bit par pièce ouverte ; le bit 0 est la marche arrière */

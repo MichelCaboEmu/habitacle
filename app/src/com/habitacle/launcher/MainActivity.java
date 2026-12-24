@@ -11,7 +11,7 @@ import javax.microedition.khronos.egl.EGL10; import javax.microedition.khronos.e
 public final class MainActivity extends Activity implements Ui.Host, Scene.Source {
     private static final String ZLINK = "com.zjinnova.zlink"; /** l'appli « Settings » du constructeur, que certains autoradios ne déclarent pas parmi les apps à afficher */ private static final ComponentName CAR = new ComponentName("com.xyauto.Settings", "com.xyauto.Settings.MainActivity"); private static final int PICK_GLB = 7, ASK_GPS = 8;
     private final Handler ui = new Handler(Looper.getMainLooper()); private Prefs p; private SharedPreferences sp; private Scene scene; private Ui panel; private GLSurfaceView gl; private Panel view;
-    private volatile List<App> apps = new ArrayList<App>(); private App center, carSettings; private boolean visible, resumedOnce, launching; private static boolean started; private MediaController media; private LocationManager gps; private boolean gpsOn;
+    private volatile List<App> apps = new ArrayList<App>(); private App center, carSettings; private boolean visible, resumedOnce, launching; private MediaController media; private LocationManager gps; private boolean gpsOn;
 
     /** Calque transparent où tout est dessiné. */
     private final class Panel extends View {
@@ -23,8 +23,8 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
     private int insT, insB;
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); sp = getSharedPreferences("habitacle", MODE_PRIVATE); p = load(); getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0);
-        scene = new Scene(this); p.dress(scene); scene.lite = p.lite; scene.yaw(p.yaw); if (!started) { if (p.film) { scene.film(); lastFilm = SystemClock.elapsedRealtime(); } else scene.arrive(); }
+        super.onCreate(b); app = (Habitacle) getApplication(); sp = getSharedPreferences("habitacle", MODE_PRIVATE); p = load(); getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS); getWindow().setStatusBarColor(0); getWindow().setNavigationBarColor(0);
+        scene = new Scene(this); p.dress(scene); scene.lite = p.lite; scene.yaw(p.yaw);
         panel = new Ui(this, p, scene, face("horloge"), face("large"), face("texte")); scene.plate(panel.plate()); panel.can.load(p.signals); panel.can.direct = p.direct; car = new CanLink(this, panel.can, ui, new Runnable() { @Override public void run() { if (panel.mode() == Ui.DOORS) later(60); else redraw(); } });
         gl = new GLSurfaceView(this); gl.setEGLContextClientVersion(2); gl.getHolder().setFormat(android.graphics.PixelFormat.RGBX_8888); gl.setEGLConfigChooser(new Chooser()); gl.setPreserveEGLContextOnPause(true); gl.setRenderer(scene); gl.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         scene.more = new Runnable() { @Override public void run() { gl.requestRender(); } };
@@ -35,24 +35,29 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
         view.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets i) { int t = p.full ? 0 : i.getSystemWindowInsetTop(), bo = p.full ? 0 : i.getSystemWindowInsetBottom(); if (t != insT || bo != insB) { insT = t; insB = bo; if (v.getWidth() > 0) panel.size(v.getWidth(), v.getHeight(), t, bo); redraw(); } return i; } });
         bars(); panel.time(Calendar.getInstance()); loadCar(); loadRims(); loadApps();
         IntentFilter z = new IntentFilter(ZLINK); registerReceiver(link, z);
-        IntentFilter pk = new IntentFilter(Intent.ACTION_PACKAGE_ADDED); pk.addAction(Intent.ACTION_PACKAGE_REMOVED); pk.addAction(Intent.ACTION_PACKAGE_CHANGED); pk.addDataScheme("package"); registerReceiver(packages, pk); IntentFilter key = new IntentFilter(Intent.ACTION_SCREEN_ON); key.addAction(Intent.ACTION_SCREEN_OFF); for (String[] l : new String[][]{KEY_ON, KEY_OFF}) for (String a : l) key.addAction(a); registerReceiver(ignition, key); shown = this; showUpdate("");
+        IntentFilter pk = new IntentFilter(Intent.ACTION_PACKAGE_ADDED); pk.addAction(Intent.ACTION_PACKAGE_REMOVED); pk.addAction(Intent.ACTION_PACKAGE_CHANGED); pk.addDataScheme("package"); registerReceiver(packages, pk); shown = this; showUpdate(""); if (b == null && page(getIntent()) != Ui.HOME) panel.go(page(getIntent()));
     }
     private Typeface face(String n) { try { return Typeface.createFromAsset(getAssets(), "fonts/" + n + ".ttf"); } catch (RuntimeException e) { return Typeface.DEFAULT; } }
-    @Override protected void onDestroy() { car.stop(); unregisterReceiver(link); unregisterReceiver(packages); unregisterReceiver(ignition); if (shown == this) shown = null; if (checking) lastTry = -RETRY; ui.removeCallbacksAndMessages(null); super.onDestroy(); }
+    @Override protected void onDestroy() { car.stop(); unregisterReceiver(link); unregisterReceiver(packages); if (shown == this) shown = null; if (checking) lastTry = -RETRY; ui.removeCallbacksAndMessages(null); super.onDestroy(); }
     @Override protected void onStart() { super.onStart(); IntentFilter t = new IntentFilter(Intent.ACTION_TIME_TICK); t.addAction(Intent.ACTION_TIME_CHANGED); t.addAction(Intent.ACTION_TIMEZONE_CHANGED); t.addAction(Intent.ACTION_DATE_CHANGED); registerReceiver(clock, t); panel.time(Calendar.getInstance()); }
     @Override protected void onStop() { unregisterReceiver(clock); super.onStop(); }
     @Override protected void onResume() {
-        super.onResume(); visible = true; launching = false; long t = SystemClock.elapsedRealtime(); if (asleep > 0 && t - asleep >= 120000) { asleep = 0; due = t; } if (due > 0 && t - due < 15000) film(); gl.onResume(); bars(); panel.time(Calendar.getInstance()); if (resumedOnce) scene.dive(0); panel.leave(false); resumedOnce = true; panel.settle(); watchMedia(); watchSpeed(); listen(); scene(); lookForUpdate(false);
-        if (!started) { started = true; if (p.autoOpen) ui.postDelayed(auto, 2600); }
+        super.onResume(); shown = this; visible = top = true; launching = false; enter(); gl.onResume(); bars(); panel.time(Calendar.getInstance()); if (resumedOnce) scene.dive(0); panel.leave(false); resumedOnce = true; panel.settle(); watchMedia(); watchSpeed(); listen(); panel.drowsy = app.missed() && !mediaAllowed(); scene(); lookForUpdate(false);
     }
-    @Override protected void onPause() { visible = false; ui.removeCallbacks(auto); p.yaw = scene.yaw(); save(); gl.onPause(); stopSpeed(); listen(); super.onPause(); }
+    @Override protected void onPause() { visible = false; top = !app.lit(); left = SystemClock.elapsedRealtime(); giveBack &= top; ui.removeCallbacks(auto); p.yaw = scene.yaw(); save(); gl.onPause(); stopSpeed(); listen(); super.onPause(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) bars(); }
     @Override public void onBackPressed() { panel.back(); }   // un écran d'accueil ne se ferme pas
     /** molette ou touche OK : ouvre CarPlay depuis l'accueil */
     @Override public boolean onKeyUp(int k, KeyEvent e) { if ((k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) && panel.mode() == Ui.HOME) { ui.removeCallbacks(auto); openCenter(); return true; } return super.onKeyUp(k, e); }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (panel.mode() != Ui.HOME) panel.go(Ui.HOME); }
-    @Override public boolean dispatchTouchEvent(MotionEvent e) { if (!scene.filming()) ui.removeCallbacks(auto); return super.dispatchTouchEvent(e); }
-    private final Runnable auto = new Runnable() { @Override public void run() { if (scene.filming()) ui.postDelayed(this, 200); else if (visible && panel.mode() == Ui.HOME && center() != null) openCenter(); } };
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); int m = page(i); if (panel.mode() != m) panel.go(m); }
+    /** « Fond d'écran », dans les paramètres d'Android, mène aux réglages de l'accueil */
+    private static int page(Intent i) { return i != null && Intent.ACTION_SET_WALLPAPER.equals(i.getAction()) ? Ui.SETTINGS : Ui.HOME; }
+    @Override public boolean dispatchTouchEvent(MotionEvent e) { if (!scene.filming()) { ui.removeCallbacks(auto); giveBack = false; } return super.dispatchTouchEvent(e); }
+    /** Une fois l'animation finie : ouvre CarPlay si c'est réglé ainsi, sinon rend la place à l'appli que le réveil a interrompue. */
+    private final Runnable auto = new Runnable() { @Override public void run() {
+        if (scene.filming()) { ui.postDelayed(this, 200); return; } boolean back = giveBack; giveBack = false; if (!visible || panel.mode() != Ui.HOME) return;
+        if (p.autoOpen && center != null) openCenter(); else if (back && !launching) leave(new Runnable() { @Override public void run() { if (visible) moveTaskToBack(true); } });
+    } };
     private void bars() { int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION; if (p.full) f |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY; getWindow().getDecorView().setSystemUiVisibility(f); view.requestApplyInsets(); }
 
     // ---------- récepteurs ----------
@@ -64,15 +69,20 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
         panel.phoneText = m != null && m.toLowerCase().contains("carplay") ? "iPhone connecté" : "Téléphone connecté"; redraw(); if (!was && panel.phone && s.equals("CONNECTED") && p.autoOpen && visible && panel.mode() == Ui.HOME) ui.postDelayed(auto, 600);
     } };
 
-    // ---------- contact, portes ----------
-    private static final String[] KEY_ON = {"xy.android.acc.on", "com.xyauto.broadcast.ACC_ON", "autochips.intent.action.QB_POWERON"}, KEY_OFF = {"xy.android.acc.off", "com.xyauto.broadcast.ACC_OFF", "autochips.intent.action.QB_POWEROFF"};
-    private CanLink car; private long asleep, due; private static long lastFilm = -60000;
-    /** Le contact est annoncé par l'autoradio ; à défaut, l'écran qui se rallume après deux minutes d'arrêt en tient lieu. */
-    private final BroadcastReceiver ignition = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
-        String a = String.valueOf(i.getAction()); long t = SystemClock.elapsedRealtime(); boolean screen = a.equals(Intent.ACTION_SCREEN_ON); for (String k : KEY_OFF) if (k.equals(a)) { asleep = t - 120000; return; } if (a.equals(Intent.ACTION_SCREEN_OFF)) { if (asleep == 0) asleep = t; return; }
-        if (screen && (asleep == 0 || t - asleep < 120000)) { asleep = 0; return; } asleep = 0; due = t; if (visible) film();
-    } };
-    private void film() { due = 0; long t = SystemClock.elapsedRealtime(); if (!p.film || scene.filming() || t - lastFilm < 60000) return; lastFilm = t; if (panel.mode() != Ui.HOME) panel.go(Ui.HOME); scene.film(); gl.requestRender(); redraw(); }
+    // ---------- veille et réveil, portes ----------
+    /** `top` : rien n'est passé devant l'accueil ; `front` : c'était le cas quand l'autoradio s'est endormi ; `giveBack` : une autre appli attend sa place */
+    private Habitacle app; private CanLink car; private boolean top, front, giveBack; private long left = -3000, filmed;
+    /** L'accueil s'affiche, ou l'autoradio se réveille sur lui : joue l'animation si elle est due. */
+    private void enter() {
+        int k = app.resumed(); giveBack |= app.called(); if (k == Habitacle.FILM) { panel.film(app.dark()); filmed = SystemClock.elapsedRealtime(); ui.removeCallbacks(logo); logo.run(); } else if (k == Habitacle.OPEN && !resumedOnce) scene.arrive(); else if (scene.filming() && SystemClock.elapsedRealtime() - left > 2000) scene.cut(); // interrompue par une autre appli : elle ne reprend pas au milieu
+        if (giveBack || k != Habitacle.SAME && p.autoOpen) { ui.removeCallbacks(auto); ui.postDelayed(auto, k == Habitacle.OPEN ? 2600 : 600); }
+    }
+    /** L'animation attend que le logo de l'autoradio s'efface, dix secondes au plus. */
+    private final Runnable logo = new Runnable() { @Override public void run() { if (!visible || !scene.filming() || !Habitacle.logo() || SystemClock.elapsedRealtime() - filmed > 10000) return; panel.film(Math.max(.6f, app.dark())); ui.postDelayed(this, 100); } };
+    /** l'autoradio s'endort, ou seul le contact est coupé */
+    void sleeping(boolean begins, boolean screen) { front = front && !begins || top || SystemClock.elapsedRealtime() - left < 3000; if (screen && scene.filming()) scene.cut(); }
+    /** L'autoradio se réveille. Vrai si l'accueil est devant : il joue l'animation tout de suite, ou dès qu'il reprend. */
+    boolean woken() { if (visible) enter(); return top || front; }
     private void listen() { car.update(visible, p.sense, panel.mode() == Ui.DOORS); }
     private android.media.ToneGenerator tone; private void beep(int kind) { try { if (tone == null) tone = new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 80); tone.startTone(kind); } catch (RuntimeException e) { tone = null; /* sans le son, l'écran suffit */ } }
 
@@ -86,9 +96,11 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
     @Override public App center() { return center; }
     @Override public void openCenter() {
         if (launching || center == null) return; final Intent i = intentFor(center); if (i == null) { panel.say("Impossible d’ouvrir " + center.label); return; }
-        launching = true; scene.dive(1); panel.leave(true); scene(); ui.postDelayed(new Runnable() { @Override public void run() { if (!start(i)) { scene.dive(0); panel.leave(false); scene(); } } }, 330);
-        ui.postDelayed(new Runnable() { @Override public void run() { if (visible) { launching = false; scene.dive(0); panel.leave(false); scene(); } } }, 2500);
+        leave(new Runnable() { @Override public void run() { if (!start(i)) stay(); } });
     }
+    /** L'accueil s'efface, puis `next` ouvre la suite. Si rien ne passe devant, il revient. */
+    private void leave(Runnable next) { launching = true; scene.dive(1); panel.leave(true); scene(); ui.postDelayed(next, 330); ui.postDelayed(new Runnable() { @Override public void run() { if (visible) stay(); } }, 2500); }
+    private void stay() { launching = false; scene.dive(0); panel.leave(false); scene(); }
     private Intent intentFor(App a) {
         Intent i; if (a.cls.length() > 0) { i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(new ComponentName(a.pkg, a.cls)); } else { i = getPackageManager().getLaunchIntentForPackage(a.pkg); if (i == null && a.pkg.equals(ZLINK)) i = new Intent("zjinnova.android.intent.action.ZLINK_MAIN").setPackage(ZLINK); }
         if (i != null) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED); return i;
@@ -209,7 +221,7 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
     }
 
     // ---------- musique et vitesse ----------
-    private boolean mediaAllowed() { String s = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners"); return s != null && s.contains(getPackageName()); }
+    private boolean mediaAllowed() { String s = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners"); return s != null && s.contains(getPackageName() + "/"); }
     private final MediaController.Callback song = new MediaController.Callback() { @Override public void onMetadataChanged(MediaMetadata m) { showMedia(); } @Override public void onPlaybackStateChanged(PlaybackState s) { showMedia(); } @Override public void onSessionDestroyed() { watchMedia(); } };
     private void watchMedia() {
         if (media != null) { media.unregisterCallback(song); media = null; } if (p.music && mediaAllowed()) try { List<MediaController> l = ((MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE)).getActiveSessions(new ComponentName(this, MediaWatch.class)); for (MediaController m : l) if (media == null || m.getPlaybackState() != null && m.getPlaybackState().getState() == PlaybackState.STATE_PLAYING) media = m; if (media != null) media.registerCallback(song); } catch (SecurityException e) { media = null; } showMedia();
@@ -224,8 +236,10 @@ public final class MainActivity extends Activity implements Ui.Host, Scene.Sourc
     @Override public long nanos() { return System.nanoTime(); }
     @Override public String text(String n) { try { InputStream i = getAssets().open(n); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[4096]; int k; while ((k = i.read(b)) > 0) o.write(b, 0, k); i.close(); return o.toString("UTF-8"); } catch (IOException e) { throw new RuntimeException(e); } }
     private int pick(String k, int or, int n) { int v = sp.getInt(k, or); return v < 0 || v >= n ? or : v; }
-    private Prefs load() { Prefs q = new Prefs(); q.light = sp.getInt("light", q.light); q.paint = Math.min(Prefs.PAINTS.length - 1, sp.getInt("paint", 0)); q.slab = Math.min(Prefs.SLABS.length - 1, sp.getInt("slab", 0)); q.date = sp.getBoolean("date", q.date); q.h24 = sp.getBoolean("h24", q.h24); q.music = sp.getBoolean("music", q.music); q.speed = sp.getBoolean("speed", q.speed); q.shortcuts = sp.getBoolean("shortcuts", q.shortcuts); q.full = sp.getBoolean("full", q.full); q.lite = sp.getBoolean("lite", q.lite); q.autoOpen = sp.getBoolean("autoOpen", q.autoOpen); q.carTap = sp.getBoolean("carTap", q.carTap); q.center = sp.getString("center", ""); q.yaw = sp.getFloat("yaw", q.yaw); q.customModel = sp.getBoolean("customModel", false); q.film = sp.getBoolean("film", q.film); q.sense = sp.getBoolean("sense", q.sense); q.direct = sp.getBoolean("direct", false); q.signals = sp.getString("signals", ""); q.plate = sp.getString("plate", q.plate); q.night = pick("night", 0, Prefs.NIGHTS.length); q.rim = pick("rim", 0, Prefs.RIMS.length); q.rimPaint = pick("rimPaint", 0, Prefs.RIM_PAINTS.length); q.tint = pick("tint", q.tint, Prefs.TINTS.length); q.band = pick("band", 0, Prefs.BANDS.length); q.bandPaint = pick("bandPaint", 0, Prefs.BAND_PAINTS.length); for (String s : sp.getString("favs", "").split("\n")) if (s.length() > 0) q.favs.add(s); return q; }
-    private void save() { StringBuilder f = new StringBuilder(); for (String s : p.favs) f.append(s).append('\n'); sp.edit().putInt("light", p.light).putInt("paint", p.paint).putInt("slab", p.slab).putBoolean("date", p.date).putBoolean("h24", p.h24).putBoolean("music", p.music).putBoolean("speed", p.speed).putBoolean("shortcuts", p.shortcuts).putBoolean("full", p.full).putBoolean("lite", p.lite).putBoolean("autoOpen", p.autoOpen).putBoolean("carTap", p.carTap).putString("center", p.center).putFloat("yaw", p.yaw).putBoolean("customModel", p.customModel).putBoolean("film", p.film).putBoolean("sense", p.sense).putBoolean("direct", p.direct).putString("signals", p.signals).putString("plate", p.plate).putInt("night", p.night).putInt("rim", p.rim).putInt("rimPaint", p.rimPaint).putInt("tint", p.tint).putInt("band", p.band).putInt("bandPaint", p.bandPaint).putString("favs", f.toString()).apply(); }
+    /** quand jouer l'animation ; les premières versions ne savaient dire que oui ou non */
+    static int film(SharedPreferences s) { int v = s.getInt("anim", s.getBoolean("film", true) ? Prefs.ALWAYS : Prefs.NEVER); return v < 0 || v >= Prefs.FILMS.length ? Prefs.ALWAYS : v; }
+    private Prefs load() { Prefs q = new Prefs(); q.light = sp.getInt("light", q.light); q.paint = Math.min(Prefs.PAINTS.length - 1, sp.getInt("paint", 0)); q.slab = Math.min(Prefs.SLABS.length - 1, sp.getInt("slab", 0)); q.date = sp.getBoolean("date", q.date); q.h24 = sp.getBoolean("h24", q.h24); q.music = sp.getBoolean("music", q.music); q.speed = sp.getBoolean("speed", q.speed); q.shortcuts = sp.getBoolean("shortcuts", q.shortcuts); q.full = sp.getBoolean("full", q.full); q.lite = sp.getBoolean("lite", q.lite); q.autoOpen = sp.getBoolean("autoOpen", q.autoOpen); q.carTap = sp.getBoolean("carTap", q.carTap); q.center = sp.getString("center", ""); q.yaw = sp.getFloat("yaw", q.yaw); q.customModel = sp.getBoolean("customModel", false); q.film = film(sp); q.sense = sp.getBoolean("sense", q.sense); q.direct = sp.getBoolean("direct", false); q.signals = sp.getString("signals", ""); q.plate = sp.getString("plate", q.plate); q.night = pick("night", 0, Prefs.NIGHTS.length); q.rim = pick("rim", 0, Prefs.RIMS.length); q.rimPaint = pick("rimPaint", 0, Prefs.RIM_PAINTS.length); q.tint = pick("tint", q.tint, Prefs.TINTS.length); q.band = pick("band", 0, Prefs.BANDS.length); q.bandPaint = pick("bandPaint", 0, Prefs.BAND_PAINTS.length); for (String s : sp.getString("favs", "").split("\n")) if (s.length() > 0) q.favs.add(s); return q; }
+    private void save() { StringBuilder f = new StringBuilder(); for (String s : p.favs) f.append(s).append('\n'); sp.edit().putInt("light", p.light).putInt("paint", p.paint).putInt("slab", p.slab).putBoolean("date", p.date).putBoolean("h24", p.h24).putBoolean("music", p.music).putBoolean("speed", p.speed).putBoolean("shortcuts", p.shortcuts).putBoolean("full", p.full).putBoolean("lite", p.lite).putBoolean("autoOpen", p.autoOpen).putBoolean("carTap", p.carTap).putString("center", p.center).putFloat("yaw", p.yaw).putBoolean("customModel", p.customModel).putInt("anim", p.film).putBoolean("sense", p.sense).putBoolean("direct", p.direct).putString("signals", p.signals).putString("plate", p.plate).putInt("night", p.night).putInt("rim", p.rim).putInt("rimPaint", p.rimPaint).putInt("tint", p.tint).putInt("band", p.band).putInt("bandPaint", p.bandPaint).putString("favs", f.toString()).apply(); }
 
     /** Lissage 4× si le GPU le propose, sinon configuration simple. */
     private static final class Chooser implements GLSurfaceView.EGLConfigChooser {

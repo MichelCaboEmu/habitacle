@@ -8,10 +8,10 @@ Habitacle est un écran d'accueil Android pour autoradio, centré sur CarPlay (Z
 
 ## Installer
 
-**[Télécharger Habitacle 1.4-exp1](https://github.com/MichelCaboEmu/habitacle/raw/experimental/publication-experimentale/Habitacle-1.4-exp1.apk)**, avec le navigateur de l'autoradio, par clé USB ou par ADB :
+**[Télécharger Habitacle 1.4-exp2](https://github.com/MichelCaboEmu/habitacle/raw/experimental/publication-experimentale/Habitacle-1.4-exp2.apk)**, avec le navigateur de l'autoradio, par clé USB ou par ADB :
 
     adb connect ADRESSE_DE_L_AUTORADIO:5555
-    adb install -r Habitacle-1.4-exp1.apk
+    adb install -r Habitacle-1.4-exp2.apk
 
 C'est une autre appli, « Habitacle exp. ». Elle s'installe à côté de la version stable, avec ses propres réglages et ses propres mises à jour, et ne la remplace jamais. Au prochain appui sur le bouton d'accueil, Android demande laquelle utiliser. Pour revenir en arrière, désinstalle « Habitacle exp. ».
 
@@ -19,7 +19,7 @@ Ensuite, Habitacle cherche lui-même une nouvelle version à l'ouverture puis to
 
 ## Ce qui est nouveau
 
-- **Animation de démarrage.** Quand tu mets le contact, les phares s'allument et la caméra fait le tour de l'Aveo. Toucher l'écran l'écourte. Elle se coupe dans les réglages.
+- **Animation de démarrage.** Les phares s'allument et la caméra fait le tour de l'Aveo, au démarrage et à chaque réveil de l'autoradio. Si CarPlay était ouvert, il revient ensuite. Toucher l'écran écourte l'animation. Dans les réglages : jamais, au démarrage ou toujours.
 - **Personnaliser l'Aveo.** Peinture, 4 modèles de jantes, 4 teintes de vitres, 4 styles de bandes et la plaque, avec le texte de ton choix.
 - **Mode nuit complet.** Écran noir avec l'heure et le bouton CarPlay : jamais, la nuit ou toujours. Toucher l'écran rallume tout pendant quelques secondes.
 - **Portes et marche arrière.** La porte ouverte s'ouvre aussi sur la voiture en 3D, si le boîtier de la voiture transmet l'information à l'autoradio.
@@ -33,6 +33,14 @@ Chaque boîtier CAN a son propre langage. Habitacle apprend donc le tien en rega
 3. Si rien n'arrive, active **Écoute directe du boîtier** et recommence. Si rien ne vient encore, ouvre **Relevé à photographier** : cette page montre tout ce que l'autoradio reçoit.
 
 Habitacle ne fait qu'écouter : il demande à l'appli du boîtier une copie de ses messages, et n'envoie aucune commande à la voiture.
+
+### Si l'animation ne se joue pas au réveil
+
+Beaucoup d'autoradios ferment les applis quand ils se mettent en veille. Habitacle s'y prépare, mais chaque modèle a ses habitudes.
+
+1. Vérifie qu'Habitacle est l'écran d'accueil choisi, et que **Animation de démarrage** est sur **Toujours**.
+2. Si les réglages proposent **Donner cet accès**, accepte : Android relance alors Habitacle après la veille. Il ne lit aucune notification.
+3. Sinon, photographie **Réglages > Portes et recul > Relevé à photographier** : la colonne de droite liste les derniers réveils.
 
 ## Publier une nouvelle version
 
@@ -50,7 +58,7 @@ La clé de signature n'est pas dans ce dépôt et ne doit jamais y être. Androi
 - `app/experimental/` : le nom, l'icône et le numéro de la version expérimentale.
 - `publication/` et `publication-experimentale/` : l'APK et `version.json`, que l'autoradio lit pour se mettre à jour.
 - `car/` : les scripts qui préparent la voiture. `obj.py` lit le modèle, `aveo.py` règle l'échelle et les matières, `lod.py` retire les parties cachées et allège, `bake_aveo.py` calcule les ombres. `pieces.py` sépare les portes, le coffre, le capot, les vitres et les jantes, `jantes.py` dessine les trois autres jantes. `build.py` et `bake.py` produisent l'ancienne citadine générique.
-- `test/` : le banc d'essai, qui exécute l'interface, la 3D et le téléchargement sur un ordinateur (`test/run.sh Gestes`, `MiseAJour`, `Scenarios`, et `Portes` qui simule 6 boîtiers CAN).
+- `test/` : le banc d'essai, qui exécute l'interface, la 3D et le téléchargement sur un ordinateur (`test/run.sh Gestes`, `MiseAJour`, `Scenarios`, `Reveil` pour la veille, et `Portes` qui simule 6 boîtiers CAN).
 - `build.sh` : construit l'APK sous Ubuntu (paquets aapt, dalvik-exchange, zipalign, apksigner, android-sdk-platform-23).
 
 ## Crédits

@@ -11,7 +11,7 @@ public final class Ui {
     public static final int HOME = 0, APPS = 1, SETTINGS = 2, PICK = 3, GARAGE = 4, DOORS = 5;
     public static final int IMPORT = 1, RESET_MODEL = 2, TURN_MODEL = 3, SET_HOME = 4, ANDROID_SETTINGS = 5, NOTIF_ACCESS = 6, UPDATE = 7, CAR_SETTINGS = 8, BEEP = 9, BEEP2 = 10;
     // zones tactiles
-    private static final int H_SLAB = 1, H_APPS = 2, H_SET = 3, H_CLOSE = 4, H_APP = 5, H_FAV = 6, H_CAR = 7, H_LIGHT = 10, H_PAINT = 11, H_SLABC = 12, H_TOGGLE = 13, H_ACT = 14, H_PICK = 15, H_MEDIA = 16, H_SHEET = 17, H_SCRIM = 18, H_NIGHT = 19, H_FILM = 20, H_GO = 21, H_WAKE = 22; // 30 et plus : Garage, 40 et plus : CanPanel
+    private static final int H_SLAB = 1, H_APPS = 2, H_SET = 3, H_CLOSE = 4, H_APP = 5, H_FAV = 6, H_CAR = 7, H_LIGHT = 10, H_PAINT = 11, H_SLABC = 12, H_TOGGLE = 13, H_ACT = 14, H_PICK = 15, H_MEDIA = 16, H_SHEET = 17, H_SCRIM = 18, H_NIGHT = 19, H_FILM = 20, H_GO = 21, H_WAKE = 22, H_FILMS = 23; // 30 et plus : Garage, 40 et plus : CanPanel
 
     final Host host; public final Can can = new Can(); private final Garage garage = new Garage(this); private final CanPanel doors = new CanPanel(this); public final Prefs p; public final Scene scene; public Light light = new Light();
     final Typeface fClock, fWide, fText; final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -81,6 +81,10 @@ public final class Ui {
         if (run) host.redraw();
     }
     // ---------- mode nuit complet, voiture ----------
+    /** l'autoradio ferme l'appli en veille, et rien ne permet à Android de la relancer */
+    public boolean drowsy;
+    /** joue l'animation de démarrage par-dessus l'accueil */
+    public void film(float dark) { if (mode != HOME) go(HOME); filmed = 0; scene.film(dark); host.scene(); host.redraw(); }
     private float veil; private long awake, filmed; private int showing = -1, aimed;
     /** l'écran presque noir est-il demandé en ce moment ? */
     public boolean night() { return p.night == 2 || p.night == 1 && light.night; }
@@ -179,7 +183,7 @@ public final class Ui {
     }
     private void settings(Canvas c, float pw) {
         Light l = light; int ink = l.panelInk; if (carSettings) row(c, "Réglages de la voiture", "", H_ACT, CAR_SETTINGS); App ce = host.center(); row(c, "App au centre", ce == null ? "Aucune" : ce.label, H_PICK, 0); toggle(c, "Ouvrir CarPlay au démarrage", null, 0, p.autoOpen); toggle(c, "Toucher la voiture ouvre CarPlay", null, 1, p.carTap);
-        toggle(c, "Animation de démarrage", "Les phares, puis le tour de la voiture", 9, p.film); if (!scene.broken) row(c, "Voir l’animation", "", H_FILM, 0);
+        if (!scene.broken) { choice(c, "Animation de démarrage", Prefs.FILM_NOTES[p.film], Prefs.FILMS, p.film, H_FILMS); if (drowsy && p.film == Prefs.ALWAYS) { sy = wrap(c, "Cet autoradio ferme Habitacle pendant la veille. Avec l’accès aux notifications, Android le relance, et l’animation se joue aussi quand CarPlay est ouvert.", sx + 48 * u, sy + 22 * u, 20 * u, 27 * u, fText, l.panelSoft, sr2 - sx - 96 * u) - 14 * u; row(c, "Donner cet accès", "", H_ACT, NOTIF_ACCESS); } row(c, "Voir l’animation", "", H_FILM, 0); }
         head(c, "Lumière"); float cw = (pw - 2 * 48 * u) / 5; for (int i = 0; i < 5; i++) { float cx = sx + 48 * u + cw * (i + .5f), cy = sy + 40 * u; sky(c, i, cx, cy, 34 * u, p.light == i); label(c, Light.NAMES[i], cx, sy + 108 * u, 20 * u, fText, p.light == i ? ink : l.panelSoft, Paint.Align.CENTER, cw); if (mode == SETTINGS) hit(H_LIGHT, i, cx - cw / 2, sy - 8 * u, cx + cw / 2, sy + 122 * u); } sy += 136 * u; choice(c, "Mode nuit complet", "Juste l’heure et le bouton CarPlay", Prefs.NIGHTS, p.night, H_NIGHT);
         head(c, "Voiture"); swatches(c, Prefs.PAINTS, Prefs.PAINT_NAMES, p.paint, H_PAINT); if (!p.customModel) row(c, "Personnaliser l’Aveo", "", H_GO, GARAGE); row(c, "Portes et recul", can.known() > 0 ? p.sense ? "Affichés" : "Masqués" : "À régler", H_GO, DOORS); row(c, p.customModel ? "Changer de modèle 3D" : "Importer un modèle 3D", modelNote.length() > 0 ? modelNote : "Fichier .glb", H_ACT, IMPORT); if (p.customModel) { row(c, "Tourner le modèle", "Quart de tour", H_ACT, TURN_MODEL); row(c, "Revenir à l’Aveo", "", H_ACT, RESET_MODEL); } toggle(c, "Rendu allégé", "Sans reflet au sol, pour les autoradios modestes", 2, p.lite);
         head(c, "Bouton CarPlay"); swatches(c, Prefs.SLABS, Prefs.SLAB_NAMES, p.slab, H_SLABC);
@@ -258,13 +262,14 @@ public final class Ui {
             case H_PICK: go(PICK); break;
             case H_GO: go(arg); break;
             case H_NIGHT: p.night = arg; host.changed("night"); break;
-            case H_FILM: go(HOME); scene.film(); host.scene(); break;
+            case H_FILM: film(0); break;
+            case H_FILMS: p.film = arg; host.changed("film"); break;
             case H_WAKE: awake = host.now() + STAY; host.scene(); break;
             case H_ACT: host.act(arg); break;
             case H_MEDIA: host.media(arg); break;
             case H_SHEET: { App a = sheet; sheet = null; if (a == null) break; if (arg == 1) host.appInfo(a); else { if (!p.favs.remove(a.key())) { while (p.favs.size() >= 4) p.favs.remove(0); p.favs.add(a.key()); p.shortcuts = true; say(a.label + " est sur l’accueil"); } host.changed("favs"); } break; }
             case H_TOGGLE:
-                switch (arg) { case 0: p.autoOpen ^= true; break; case 1: p.carTap ^= true; break; case 2: p.lite ^= true; break; case 3: p.date ^= true; break; case 4: p.h24 ^= true; break; case 5: p.music ^= true; break; case 6: p.speed ^= true; break; case 7: p.shortcuts ^= true; break; case 8: p.full ^= true; break; case 9: p.film ^= true; break; case 10: p.sense ^= true; break; case 11: can.direct ^= true; break; }
+                switch (arg) { case 0: p.autoOpen ^= true; break; case 1: p.carTap ^= true; break; case 2: p.lite ^= true; break; case 3: p.date ^= true; break; case 4: p.h24 ^= true; break; case 5: p.music ^= true; break; case 6: p.speed ^= true; break; case 7: p.shortcuts ^= true; break; case 8: p.full ^= true; break; case 10: p.sense ^= true; break; case 11: can.direct ^= true; break; }
                 host.changed("toggle" + arg); break;
         }
     }

@@ -8,7 +8,7 @@ public final class Prefs {
     public boolean date = true, h24 = true, music = false, speed = false, shortcuts = false, full = true, lite = false, autoOpen = false, carTap = true;
     public String center = ""; public float yaw = Scene.YAW; public final List<String> favs = new ArrayList<String>(); public boolean customModel = false;
     /** animation quand on met le contact ; portes et marche arrière sur l'accueil */
-    public boolean film = true, sense = true;
+    public boolean sense = true;
     /** mode nuit complet : 0 jamais, 1 la nuit, 2 toujours */
     public int night = 0;
     // l'Aveo telle qu'on l'a personnalisée
@@ -21,6 +21,9 @@ public final class Prefs {
     /** 0 = suit la lumière du moment */
     public static final int[] SLABS = {0, 0xFFFFFFFF, 0xFF1F7A5C, 0xFF2563A8, 0xFFB3392F, 0xFFE2A72E};
     public static final String[] SLAB_NAMES = {"Suit l’heure", "Blanc", "Vert", "Bleu", "Rouge", "Jaune"};
+    /** quand jouer l'animation de démarrage */
+    public static final int NEVER = 0, BOOT = 1, ALWAYS = 2; public int film = ALWAYS;
+    public static final String[] FILMS = {"Jamais", "Démarrage", "Toujours"}, FILM_NOTES = {"L’accueil s’affiche directement", "Seulement quand l’autoradio redémarre", "Au démarrage et à chaque réveil de l’autoradio"};
     public static final String[] NIGHTS = {"Jamais", "La nuit", "Toujours"};
     public static final String[] RIMS = {"D’origine", "Dix branches", "Doubles", "Turbine"}, TINTS = {"Claires", "D’origine", "Arrière foncé", "Toutes noires"}, BANDS = {"Aucune", "Centrales", "Décalée", "Côtés", "Toit"};
     /** 0 = aluminium d'origine, BODY = couleur de la carrosserie */

@@ -10,8 +10,8 @@ import java.lang.reflect.InvocationTargetException; import java.lang.reflect.Met
  */
 final class CanLink {
     private static final String FRAMES = "xy.auto.canbus.rxpduses", COPY = "com.xygala.canbus.printdata", SERVICE = "canbus_service", LISTENER = "android.os.ICanbusInterface", REMOTE = "android.os.ICanbusService";
-    private static final String[] BACK = {"xy.android.mcu.backcar.in", "xy.android.mcu.backcar.in2", "xy.android.force.back.in", "android.intent.action.START_ARM1_BACKCAR", "android.backcar.action.STARTED"};
-    private static final String[] AHEAD = {"xy.android.mcu.backcar.out", "xy.android.force.back.out", "com.autochips.backcar.action.STOP", "android.intent.action.BACKCAR_STOP", "android.backcar.action.FINISH"};
+    static final String[] BACK = {"xy.android.mcu.backcar.in", "xy.android.mcu.backcar.in2", "xy.android.force.back.in", "android.intent.action.START_ARM1_BACKCAR", "android.backcar.action.STARTED"};
+    static final String[] AHEAD = {"xy.android.mcu.backcar.out", "xy.android.force.back.out", "com.autochips.backcar.action.STOP", "android.intent.action.BACKCAR_STOP", "android.backcar.action.FINISH"};
     private static final String[] NEWS = {FRAMES, "com.xygala.canbus.doordata", "xy.auto.canbus.connectionsta", "xy.xygala.lamplet", "send_canbus_data_current", "send_canbus_data_engine", "com.xyauto.broadcast.backcar"};
     private static final String[] CARDS = {"Canset_User", "canbus.can.id", "canbus.car.brand.id", "canbus.car.id"}; // réglages où l'autoradio note le boîtier choisi
 
@@ -38,7 +38,7 @@ final class CanLink {
         } catch (RuntimeException e) { /* contenu illisible : on attend la suite */ } if (ch || can.step != Can.IDLE) news.run();
     } };
     private final Runnable tired = new Runnable() { @Override public void run() { if (can.expire(now())) news.run(); } };
-    private static boolean in(String[] l, String a) { for (String s : l) if (s.equals(a)) return true; return false; }
+    static boolean in(String[] l, String a) { for (String s : l) if (s.equals(a)) return true; return false; }
     /** Certains autoradios notent l'état de la voiture dans les réglages d'Android. */
     private final ContentObserver notes = new ContentObserver(null) {
         @Override public void onChange(boolean self, Uri u) { final String k = u == null ? null : u.getLastPathSegment(); if (k == null || k.equals("system")) return; final String v = setting(k); h.post(new Runnable() { @Override public void run() { if (on && v != null && can.feed("r:" + k, bytes(v), now())) news.run(); } }); }
@@ -75,6 +75,6 @@ final class CanLink {
     // ---------- relevé ----------
     private void card() {
         List<String> l = new ArrayList<String>(); String v = ""; try { v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (android.content.pm.PackageManager.NameNotFoundException e) { /* impossible */ } l.add("Habitacle " + v + ", Android " + Build.VERSION.RELEASE); l.add(Build.DISPLAY);
-        for (String k : CARDS) { String s = setting(k); if (s != null) l.add(k + " = " + s); } String a = ""; for (String p : hosts()) a += (a.length() > 0 ? ", " : "") + p; l.add("Appli du boîtier : " + (a.length() > 0 ? a : "aucune")); l.add("Écoute directe : " + (near ? "oui" : can.direct ? "refusée" : "non")); can.info = l.toArray(new String[l.size()]);
+        for (String k : CARDS) { String s = setting(k); if (s != null) l.add(k + " = " + s); } String a = ""; for (String p : hosts()) a += (a.length() > 0 ? ", " : "") + p; l.add("Appli du boîtier : " + (a.length() > 0 ? a : "aucune")); l.add("Écoute directe : " + (near ? "oui" : can.direct ? "refusée" : "non")); can.log = ((Habitacle) c.getApplicationContext()).journal(); can.info = l.toArray(new String[l.size()]);
     }
 }
