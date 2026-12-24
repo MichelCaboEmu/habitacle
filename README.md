@@ -1,21 +1,25 @@
-# Habitacle
+# Habitacle, version expérimentale
 
-Écran d'accueil Android pour autoradio, centré sur CarPlay (ZLink), avec une Chevrolet Aveo en 3D. Android 5.0 ou plus récent.
+Tu es sur la branche `experimental` : les nouveautés y sont essayées avant de rejoindre la version stable, qui reste sur la branche [`main`](https://github.com/MichelCaboEmu/habitacle).
 
-![Accueil avec la musique, porte ouverte, plaque et nuit](apercu.jpg)
+Habitacle est un écran d'accueil Android pour autoradio, centré sur CarPlay (ZLink), avec une Chevrolet Aveo en 3D. Android 5.0 ou plus récent.
+
+![Animation de démarrage, plaque, porte ouverte et mode nuit complet](apercu-experimental.jpg)
 
 ## Installer
 
-**[Télécharger Habitacle 1.5](https://github.com/MichelCaboEmu/habitacle/raw/main/publication/Habitacle-1.5.apk)**, avec le navigateur de l'autoradio, par clé USB ou par ADB :
+**[Télécharger Habitacle 1.5-exp1](https://github.com/MichelCaboEmu/habitacle/raw/experimental/publication-experimentale/Habitacle-1.5-exp1.apk)**, avec le navigateur de l'autoradio, par clé USB ou par ADB :
 
     adb connect ADRESSE_DE_L_AUTORADIO:5555
-    adb install -r Habitacle-1.5.apk
+    adb install -r Habitacle-1.5-exp1.apk
 
-Ensuite, Habitacle cherche lui-même une nouvelle version à l'ouverture puis toutes les heures. Quand il en trouve une, un point apparaît sur le bouton des réglages. **Installer la version…** est alors la première ligne des réglages : touche-la, puis confirme. L'autoradio doit être connecté à Internet. Les réglages sont gardés.
+C'est une autre appli, « Habitacle exp. ». Elle s'installe à côté de la version stable, avec ses propres réglages et ses propres mises à jour, et ne la remplace jamais. Au prochain appui sur le bouton d'accueil, Android demande laquelle utiliser. Pour revenir en arrière, désinstalle « Habitacle exp. ».
 
-Les prochaines nouveautés s'essaient d'abord dans une autre appli, « Habitacle exp. », qui s'installe à côté de celle-ci : voir la branche [`experimental`](https://github.com/MichelCaboEmu/habitacle/tree/experimental).
+Ensuite, Habitacle cherche lui-même une nouvelle version à l'ouverture puis toutes les heures. Quand il en trouve une, un point apparaît sur le bouton des réglages. **Installer la version…** est alors la première ligne des réglages : touche-la, puis confirme. L'autoradio doit être connecté à Internet.
 
 ## Ce qu'il fait
+
+Pour l'instant, cette version est identique à la 1.5 stable : les prochaines nouveautés arriveront d'abord ici.
 
 - **Animation de démarrage.** Les phares s'allument et la caméra fait le tour de l'Aveo, au démarrage et à chaque réveil de l'autoradio. Si CarPlay était ouvert, il revient ensuite. Toucher l'écran écourte l'animation. Dans les réglages : jamais, au démarrage ou toujours.
 - **L'heure devant la voiture**, ou derrière : c'est un réglage.
