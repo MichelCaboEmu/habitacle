@@ -26,6 +26,7 @@ public class GLES20 {
  public static final int GL_NEAREST=0x2600;
  public static final int GL_ONE=1;
  public static final int GL_ONE_MINUS_SRC_ALPHA=0x0303;
+ public static final int GL_RENDERER=0x1F01;
  public static final int GL_REPEAT=0x2901;
  public static final int GL_RGB=0x1907;
  public static final int GL_SHORT=0x1402;
@@ -76,7 +77,7 @@ public class GLES20 {
  public static native void glClearColor(float a0,float a1,float a2,float a3);
  public static native void glColorMask(boolean a0,boolean a1,boolean a2,boolean a3);
  public static native void glShaderSource(int s,String t); public static native void glBindAttribLocation(int p,int i,String n); public static native int glGetUniformLocation(int p,String n);
- public static native String glGetProgramInfoLog(int p); public static native String glGetShaderInfoLog(int p);
+ public static native String glGetString(int n); public static native String glGetProgramInfoLog(int p); public static native String glGetShaderInfoLog(int p);
  public static native void glGetProgramiv(int p,int w,int[] o,int k); public static native void glGetShaderiv(int p,int w,int[] o,int k); public static native void glGenBuffers(int n,int[] o,int k); public static native void glGenTextures(int n,int[] o,int k); public static native void glDeleteBuffers(int n,int[] o,int k);
  public static native void glBufferData(int t,int n,Buffer b,int u); public static native void glTexImage2D(int t,int l,int f,int w,int h,int b,int g,int y,Buffer d);
  public static native void glUniformMatrix4fv(int l,int n,boolean t,float[] v,int o); public static native void glUniformMatrix3fv(int l,int n,boolean t,float[] v,int o); public static native void glUniform4fv(int l,int n,float[] v,int o); public static native void glVertexAttribPointer(int i,int n,int t,boolean z,int s,int o); public static native void glDrawElements(int m,int n,int t,int o);

@@ -2,27 +2,28 @@
 
 Écran d'accueil Android pour autoradio, centré sur CarPlay (ZLink), avec une Chevrolet Aveo en 3D. Android 5.0 ou plus récent.
 
-![Accueil avec la musique, porte ouverte, personnalisation et nuit](apercu.jpg)
+![Accueil avec la musique, porte ouverte, plaque et nuit](apercu.jpg)
 
 ## Installer
 
-**[Télécharger Habitacle 1.4](https://github.com/MichelCaboEmu/habitacle/raw/main/publication/Habitacle-1.4.apk)**, avec le navigateur de l'autoradio, par clé USB ou par ADB :
+**[Télécharger Habitacle 1.5](https://github.com/MichelCaboEmu/habitacle/raw/main/publication/Habitacle-1.5.apk)**, avec le navigateur de l'autoradio, par clé USB ou par ADB :
 
     adb connect ADRESSE_DE_L_AUTORADIO:5555
-    adb install -r Habitacle-1.4.apk
+    adb install -r Habitacle-1.5.apk
 
-Ensuite, Habitacle cherche lui-même une nouvelle version à l'ouverture puis toutes les heures. Quand il en trouve une, un point apparaît sur le bouton des réglages. Dans **Réglages > Autoradio**, touche **Installer la version…** puis confirme. L'autoradio doit être connecté à Internet. Les réglages sont gardés.
+Ensuite, Habitacle cherche lui-même une nouvelle version à l'ouverture puis toutes les heures. Quand il en trouve une, un point apparaît sur le bouton des réglages. **Installer la version…** est alors la première ligne des réglages : touche-la, puis confirme. L'autoradio doit être connecté à Internet. Les réglages sont gardés.
 
 Les prochaines nouveautés s'essaient d'abord dans une autre appli, « Habitacle exp. », qui s'installe à côté de celle-ci : voir la branche [`experimental`](https://github.com/MichelCaboEmu/habitacle/tree/experimental).
 
 ## Ce qu'il fait
 
 - **Animation de démarrage.** Les phares s'allument et la caméra fait le tour de l'Aveo, au démarrage et à chaque réveil de l'autoradio. Si CarPlay était ouvert, il revient ensuite. Toucher l'écran écourte l'animation. Dans les réglages : jamais, au démarrage ou toujours.
-- **Personnaliser l'Aveo.** Peinture, 4 modèles de jantes, 4 teintes de vitres, 4 styles de bandes et la plaque, avec le texte de ton choix.
+- **L'heure devant la voiture**, ou derrière : c'est un réglage.
+- **Plaque.** À la française, avec le numéro de ton département et l'emblème de sa région, avec un texte libre, ou aucune plaque. Sept fonds : blanc, noir, jaune, rose, rouge, vert et bleu. Les bandes bleues se retirent.
 - **Lecteur de musique.** Titre, artiste, avancement et pochette de l'appli qui joue, y compris la musique de l'iPhone avec [DiPlay](https://github.com/shihabal3amri/DiPlay). Les titres longs défilent. Dans **Réglages > Musique** : la pochette, et l'emplacement (à gauche, au centre ou à droite).
 - **Mode nuit complet.** Écran noir avec l'heure et le bouton CarPlay : jamais, la nuit ou toujours. Toucher l'écran rallume tout pendant quelques secondes.
 - **Infos de la voiture.** La porte ou le coffre ouvert s'ouvre aussi sur la voiture en 3D, les feux de recul et les clignotants s'allument. L'accueil peut aussi montrer la vitesse, le régime moteur et la température dehors.
-- **Réglages voiture.** Un bouton en haut des réglages ouvre l'appli de réglages du constructeur (`com.xyauto.Settings`), à côté de celui d'Android.
+- **Réglages voiture.** Un bouton en bas des réglages ouvre l'appli de réglages du constructeur (`com.xyauto.Settings`), à côté de celui d'Android.
 
 ### Infos de la voiture
 
@@ -37,6 +38,14 @@ Pour un autre boîtier, ou si une porte manque, Habitacle peut apprendre en rega
 3. Si rien n'arrive, ouvre **Relevé à photographier** : cette page montre tout ce que l'autoradio reçoit.
 
 Habitacle ne fait qu'écouter : il demande à l'appli du boîtier une copie de ses messages, et n'envoie aucune commande à la voiture.
+
+### Si l'ouverture d'une porte s'affiche deux fois
+
+L'autoradio a sa propre alerte de porte, qui passe par-dessus Habitacle. Avec un boîtier CAN Raise, **Réglages > Infos de la voiture > Couper l'alerte de porte** ouvre la page du boîtier : à la ligne « Door Switch », choisis « Close ».
+
+### Si l'animation saccade
+
+La voiture en 3D est faite pour les petites puces graphiques des autoradios. Sous 40 images par seconde, Habitacle passe de lui-même au **rendu allégé**, sans reflet au sol et un peu moins fin. Le réglage est dans **Réglages > Voiture**. **Relevé à photographier** indique la puce graphique et les images par seconde de la dernière animation.
 
 ### Si l'animation ne se joue pas au réveil
 
@@ -61,7 +70,7 @@ La clé de signature n'est pas dans ce dépôt et ne doit jamais y être. Androi
 - `app/` : l'application (Java natif, sans bibliothèque) et ses ressources.
 - `app/experimental/` : le nom, l'icône et le numéro de la version expérimentale.
 - `publication/` et `publication-experimentale/` : l'APK et `version.json`, que l'autoradio lit pour se mettre à jour.
-- `car/` : les scripts qui préparent la voiture. `obj.py` lit le modèle, `aveo.py` règle l'échelle et les matières, `lod.py` retire les parties cachées et allège, `bake_aveo.py` calcule les ombres. `pieces.py` sépare les portes, le coffre, le capot, les vitres et les jantes, `jantes.py` dessine les trois autres jantes. `build.py` et `bake.py` produisent l'ancienne citadine générique.
+- `car/` : les scripts qui préparent la voiture. `obj.py` lit le modèle, `aveo.py` règle l'échelle et les matières, `lod.py` retire les parties cachées et allège, `bake_aveo.py` calcule les ombres. `pieces.py` sépare les portes, le coffre, le capot, les vitres et les jantes. `ranger.py` retire ce qui ne se voit pas, allège et range le tout pour la carte graphique, `textures.py` calcule d'avance les reflets. `build.py` et `bake.py` produisent l'ancienne citadine générique.
 - `test/` : le banc d'essai, qui exécute l'interface, la 3D et le téléchargement sur un ordinateur (`test/run.sh Gestes`, `Musique`, `MiseAJour`, `Scenarios`, `Reveil` pour la veille, et `Portes` qui simule 7 boîtiers CAN).
 - `build.sh` : construit l'APK sous Ubuntu (paquets aapt, dalvik-exchange, zipalign, apksigner, android-sdk-platform-23).
 

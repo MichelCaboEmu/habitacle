@@ -115,6 +115,7 @@ public final class Scene implements GLSurfaceView.Renderer {
     private void fail(Throwable e) { trouble = String.valueOf(e.getMessage()); broken = true; if (onBroken != null) onBroken.run(); }
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig cfg) { broken = false; try { create(); } catch (RuntimeException e) { fail(e); } }
     private void create() {
+        chip = String.valueOf(GLES20.glGetString(GLES20.GL_RENDERER));
         solid = program("car.vert", "car.frag", ""); glass = program("car.vert", "car.frag", "#define GLASS\n"); mirror = program("mirror.vert", "flat.frag", ""); plates = program("plate.vert", "plate.frag", ""); sky = program("sky.vert", "sky.frag", "");
         ground = program("floor.vert", "floor.frag", ""); sill = program("floor.vert", "door.frag", ""); text = program("quad.vert", "text.frag", ""); glow = program("quad.vert", "glow.frag", "");
         ByteBuffer q = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()); q.asFloatBuffer().put(new float[]{0, 0, 1, 0, 0, 1, 1, 1}); quad = buffer(GLES20.GL_ARRAY_BUFFER, q, 32); dome();
@@ -278,6 +279,8 @@ public final class Scene implements GLSurfaceView.Renderer {
     // ---------- régularité ----------
     /** la dernière animation, pour le relevé à photographier : images par seconde et image la plus longue */
     public volatile String pace = ""; private int count, slow; private float total, worst;
+    private volatile String chip = "?";
+    String[] card() { return new String[]{"Puce graphique : " + chip, "3D : " + (broken ? "impossible, " + trouble : lite ? "rendu allégé" : "rendu complet"), "Animation : " + (pace.length() > 0 ? pace : "pas encore mesurée")}; }
     /** Mesure l'animation. Si l'autoradio ne suit pas, demande une fois un rendu allégé. */
     private void pace(boolean on, float ms, boolean end) {
         if (on && !hurry && ms < 1000) { count++; total += ms; worst = Math.max(worst, ms); if (ms > 25) slow++; } if (!end) return;

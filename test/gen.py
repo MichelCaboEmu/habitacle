@@ -16,7 +16,7 @@ for n,(r,a) in F.items():
     j+=f' public static native {r} {n}('+','.join(f'{J[t]} a{i}' for i,t in enumerate(a))+');\n'
     c+=f'N({"jint" if r=="int" else "void"},{n})(JNIEnv*e,jclass k'+''.join(f',{C[t]} a{i}' for i,t in enumerate(a))+'){ '+('return ' if r=='int' else '')+f'{n}('+','.join(f'a{i}' for i in range(len(a)))+'); }\n'
 j+=''' public static native void glShaderSource(int s,String t); public static native void glBindAttribLocation(int p,int i,String n); public static native int glGetUniformLocation(int p,String n);
- public static native String glGetProgramInfoLog(int p); public static native String glGetShaderInfoLog(int p);
+ public static native String glGetString(int n); public static native String glGetProgramInfoLog(int p); public static native String glGetShaderInfoLog(int p);
  public static native void glGetProgramiv(int p,int w,int[] o,int k); public static native void glGetShaderiv(int p,int w,int[] o,int k); public static native void glGenBuffers(int n,int[] o,int k); public static native void glGenTextures(int n,int[] o,int k); public static native void glDeleteBuffers(int n,int[] o,int k);
  public static native void glBufferData(int t,int n,Buffer b,int u); public static native void glTexImage2D(int t,int l,int f,int w,int h,int b,int g,int y,Buffer d);
  public static native void glUniformMatrix4fv(int l,int n,boolean t,float[] v,int o); public static native void glUniformMatrix3fv(int l,int n,boolean t,float[] v,int o); public static native void glUniform4fv(int l,int n,float[] v,int o); public static native void glVertexAttribPointer(int i,int n,int t,boolean z,int s,int o); public static native void glDrawElements(int m,int n,int t,int o);
@@ -42,6 +42,7 @@ N(void,glUniform4fv)(JNIEnv*e,jclass k,jint l,jint n,jfloatArray v,jint o){jfloa
 N(void,glVertexAttribPointer)(JNIEnv*e,jclass k,jint i,jint n,jint t,jboolean z,jint s,jint o){glVertexAttribPointer(i,n,t,z,s,(void*)(long)o);}
 N(void,glDrawElements)(JNIEnv*e,jclass k,jint m,jint n,jint t,jint o){glDrawElements(m,n,t,(void*)(long)o);}
 N(jint,glGetError)(JNIEnv*e,jclass k){return glGetError();}
+N(jstring,glGetString)(JNIEnv*e,jclass k,jint n){return (*e)->NewStringUTF(e,(const char*)glGetString(n));}
 N(jstring,info)(JNIEnv*e,jclass k){return (*e)->NewStringUTF(e,(const char*)glGetString(GL_VERSION));}
 N(void,init)(JNIEnv*e,jclass k,jint w,jint h){
  PFNEGLGETPLATFORMDISPLAYEXTPROC gp=(void*)eglGetProcAddress("eglGetPlatformDisplayEXT"); EGLDisplay d=gp(0x31DD,EGL_DEFAULT_DISPLAY,0); eglInitialize(d,0,0); eglBindAPI(EGL_OPENGL_ES_API);
