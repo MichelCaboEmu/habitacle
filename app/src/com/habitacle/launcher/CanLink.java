@@ -5,27 +5,31 @@ import java.lang.reflect.InvocationTargetException; import java.lang.reflect.Met
 
 /**
  * Écoute ce que l'autoradio sait de la voiture et le passe à Can. N'envoie jamais rien à la voiture.
- * Trois oreilles : les annonces d'Android (toujours), une copie des trames demandée à l'appli du boîtier (pendant l'apprentissage, puis si un signal en vient), et l'écoute directe du service (seulement si l'utilisateur l'active).
+ * Trois oreilles : les annonces d'Android (toujours), une copie des trames demandée à l'appli du boîtier, et l'écoute directe du service si cette copie ne vient pas.
  * Rien n'est documenté par le constructeur : chaque étape peut échouer sans gêner l'accueil.
  */
 final class CanLink {
     private static final String FRAMES = "xy.auto.canbus.rxpduses", COPY = "com.xygala.canbus.printdata", SERVICE = "canbus_service", LISTENER = "android.os.ICanbusInterface", REMOTE = "android.os.ICanbusService";
     static final String[] BACK = {"xy.android.mcu.backcar.in", "xy.android.mcu.backcar.in2", "xy.android.force.back.in", "android.intent.action.START_ARM1_BACKCAR", "android.backcar.action.STARTED"};
     static final String[] AHEAD = {"xy.android.mcu.backcar.out", "xy.android.force.back.out", "com.autochips.backcar.action.STOP", "android.intent.action.BACKCAR_STOP", "android.backcar.action.FINISH"};
-    private static final String[] NEWS = {FRAMES, "com.xygala.canbus.doordata", "xy.auto.canbus.connectionsta", "xy.xygala.lamplet", "send_canbus_data_current", "send_canbus_data_engine", "com.xyauto.broadcast.backcar"};
-    private static final String[] CARDS = {"Canset_User", "canbus.can.id", "canbus.car.brand.id", "canbus.car.id"}; // réglages où l'autoradio note le boîtier choisi
+    private static final String SPEED = "send_canbus_data_current", RPM = "send_canbus_data_engine", VALUE = "canbus_send_data"; // km/h et tr/min, annoncés par l'appli du boîtier dès qu'elle les reçoit
+    private static final String[] NEWS = {FRAMES, SPEED, RPM, "com.xygala.canbus.doordata", "xy.auto.canbus.connectionsta", "xy.xygala.lamplet", "com.xyauto.broadcast.backcar"};
+    private static final String BOX = "canbus.can.id", BRAND = "canbus.car.brand.id", STATE = "canbus_str"; private static final String[] CARDS = {"Canset_User", BOX, BRAND, "canbus.car.id"}; // réglages où l'autoradio note le boîtier choisi
+    private static final int EVERY = 10000, CHATTY = 200; // une vérification toutes les dix secondes ; vingt messages par seconde
 
-    private final Context c; private final Can can; private final Handler h; private final Runnable news; private boolean on, copy, near; private Object service, me; private Method leave; private List<String> hosts;
+    private final Context c; private final Can can; private final Handler h; private final Runnable news; private boolean on, copy, near, seen, study, chatty; private int copies, before, quiet; private Object service, me; private Method leave; private List<String> hosts;
     /** `news` est appelé quand il y a quelque chose à redessiner */
     CanLink(Context c, Can can, Handler h, Runnable news) { this.c = c; this.can = can; this.h = h; this.news = news; }
 
-    /** Choisit quoi écouter. `studying` : l'écran « Portes et recul » est ouvert. */
-    void update(boolean visible, boolean sense, boolean studying) {
-        boolean want = studying || visible && sense, frames = studying || can.needsFrames();
+    /** Choisit quoi écouter. `wanted` : une information de la voiture est à suivre ; elle l'est aussi derrière une autre appli, pour qu'une porte ouverte pendant CarPlay soit connue au retour. `studying` : la page « Infos de la voiture » est ouverte. */
+    void update(boolean visible, boolean wanted, boolean studying) {
+        boolean want = wanted || studying, back = visible && !seen; seen = visible; study = studying; if (visible) chatty = false;
         if (want && !on) { on = true; IntentFilter f = new IntentFilter(); for (String[] l : new String[][]{BACK, AHEAD, NEWS}) for (String a : l) f.addAction(a); c.registerReceiver(ear, f); try { c.getContentResolver().registerContentObserver(Settings.System.CONTENT_URI, true, notes); } catch (RuntimeException e) { /* les annonces suffisent */ } }
-        near(want && frames && can.direct); copy(want && frames && !near); if (studying) card();
+        if (want && (visible || studying)) can.gm = is(BOX, "1") && is(BRAND, "7"); boolean had = copy; copy(want && !chatty && (studying || can.needsFrames())); if (had && copy && back) { quiet = 0; ask(true); } if (studying) card();
         if (!want && on) { on = false; c.unregisterReceiver(ear); c.getContentResolver().unregisterContentObserver(notes); h.removeCallbacks(tired); can.silence(); news.run(); }
     }
+    /** réglage de l'autoradio ; sans réponse, on suppose le boîtier de l'Aveo */
+    private boolean is(String k, String v) { String s = setting(k); return s == null || s.equals(v); }
     void stop() { update(false, false, false); }
     boolean near() { return near; }
     private static long now() { return SystemClock.uptimeMillis(); }
@@ -34,7 +38,7 @@ final class CanLink {
     private final BroadcastReceiver ear = new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) {
         String a = i.getAction(); if (a == null) return; boolean ch = false; long t = now(); try {
             if (in(BACK, a) || in(AHEAD, a)) { boolean back = in(BACK, a); can.reverse(back, t); h.removeCallbacks(tired); if (back) h.postDelayed(tired, 121000); ch = true; }
-            else { Bundle b = i.getExtras(); if (b == null || b.isEmpty()) ch = can.feed("a:" + a, new byte[]{1}, t); else for (String k : b.keySet()) { Object v = b.get(k); if (a.equals(FRAMES) && v instanceof byte[]) ch |= can.raw("copie", (byte[]) v, ((byte[]) v).length, t); else ch |= can.feed("a:" + a + "/" + k, bytes(v), t); } }
+            else { Bundle b = i.getExtras(); if (b == null || b.isEmpty()) ch = can.feed("a:" + a, new byte[]{1}, t); else for (String k : b.keySet()) { Object v = b.get(k); if (a.equals(FRAMES) && v instanceof byte[]) { copies++; ch |= can.raw("copie", (byte[]) v, ((byte[]) v).length, t); } else ch |= can.feed("a:" + a + "/" + k, bytes(v), t); if (k.equals(VALUE) && v instanceof Integer) ch |= can.announce(a.equals(SPEED) ? Can.SPEED : Can.RPM, (Integer) v, t); } }
         } catch (RuntimeException e) { /* contenu illisible : on attend la suite */ } if (ch || can.step != Can.IDLE) news.run();
     } };
     private final Runnable tired = new Runnable() { @Override public void run() { if (can.expire(now())) news.run(); } };
@@ -51,10 +55,14 @@ final class CanLink {
     }
 
     // ---------- copie des trames ----------
-    /** l'appli du boîtier, quel que soit son nom sur cet autoradio */
-    private List<String> hosts() { if (hosts != null) return hosts; hosts = new ArrayList<String>(); for (PackageInfo i : c.getPackageManager().getInstalledPackages(0)) { String n = i.packageName.toLowerCase(java.util.Locale.ROOT); if (n.contains("kyhero") || n.contains("canbus")) hosts.add(i.packageName); } return hosts; }
-    /** Son propre mode d'essai : elle rediffuse ce qu'elle reçoit de la voiture. On le coupe dès qu'on n'en a plus besoin. */
-    private void copy(boolean want) { if (want == copy) return; copy = want; try { for (String p : hosts()) c.sendBroadcast(new Intent(COPY).setPackage(p).putExtra("isStart", want)); } catch (RuntimeException e) { /* appli absente ou fermée */ } }
+    /** Mode d'essai de l'appli du boîtier, demandé comme le fait sa propre fenêtre de contrôle : elle rediffuse ce qu'elle reçoit de la voiture. On le coupe dès qu'on n'en a plus besoin. */
+    private void copy(boolean want) { if (want == copy) return; copy = want; h.removeCallbacks(check); quiet = copies = 0; before = can.frames; ask(want); if (want) h.postDelayed(check, EVERY); else near(false); }
+    private void ask(boolean start) { c.sendBroadcast(new Intent(COPY).putExtra("isStart", start)); }
+    /** L'appli du boîtier oublie la demande quand elle redémarre : on la refait tant que rien n'arrive. Au bout de trente secondes, si la voiture est réveillée, on se passe d'elle. */
+    private final Runnable check = new Runnable() { @Override public void run() {
+        h.postDelayed(this, EVERY); int n = can.frames - before; before = can.frames; if (!seen && !study && n > CHATTY) { chatty = true; can.silence(); copy(false); return; } // derrière une autre appli, un boîtier très bavard coûterait plus qu'il n'apporte
+        if (copies > 0) { copies = quiet = 0; near(false); return; } if (++quiet < 4 || quiet % 6 == 0) ask(true); if ((quiet == 3 || quiet % 6 == 0) && (study || !String.valueOf(setting(STATE)).endsWith("disconnected"))) near(true); if (study) card();
+    } };
 
     // ---------- écoute directe ----------
     /** Android remet ici les octets du boîtier. Il faut rendre la main tout de suite : le service attend. */
@@ -73,8 +81,10 @@ final class CanLink {
     private Object[] args(Method m) { Class<?>[] q = m.getParameterTypes(); Object[] a = new Object[q.length]; for (int i = 0; i < a.length; i++) a[i] = i == 0 ? me : q[i] == int.class ? (Object) 0 : q[i] == boolean.class ? (Object) false : q[i] == String.class ? c.getPackageName() : null; return a; }
 
     // ---------- relevé ----------
+    /** l'appli du boîtier, quel que soit son nom sur cet autoradio */
+    private List<String> hosts() { if (hosts != null) return hosts; hosts = new ArrayList<String>(); for (PackageInfo i : c.getPackageManager().getInstalledPackages(0)) { String n = i.packageName.toLowerCase(java.util.Locale.ROOT); if (n.contains("kyhero") || n.contains("canbus")) hosts.add(i.packageName); } return hosts; }
     private void card() {
         List<String> l = new ArrayList<String>(); String v = ""; try { v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (android.content.pm.PackageManager.NameNotFoundException e) { /* impossible */ } l.add("Habitacle " + v + ", Android " + Build.VERSION.RELEASE); l.add(Build.DISPLAY);
-        for (String k : CARDS) { String s = setting(k); if (s != null) l.add(k + " = " + s); } String a = ""; for (String p : hosts()) a += (a.length() > 0 ? ", " : "") + p; l.add("Appli du boîtier : " + (a.length() > 0 ? a : "aucune")); l.add("Écoute directe : " + (near ? "oui" : can.direct ? "refusée" : "non")); can.log = ((Habitacle) c.getApplicationContext()).journal(); can.info = l.toArray(new String[l.size()]);
+        for (String k : CARDS) { String s = setting(k); if (s != null) l.add(k + " = " + s); } String a = ""; for (String p : hosts()) a += (a.length() > 0 ? ", " : "") + p; l.add("Appli du boîtier : " + (a.length() > 0 ? a : "aucune")); String z = setting(STATE); if (z != null) l.add("Boîtier : " + z.substring(z.lastIndexOf('-') + 1)); l.add("Écoute directe : " + (near ? "oui" : "non")); can.log = ((Habitacle) c.getApplicationContext()).journal(); can.info = l.toArray(new String[l.size()]);
     }
 }

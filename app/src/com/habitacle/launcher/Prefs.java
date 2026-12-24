@@ -7,8 +7,10 @@ public final class Prefs {
     public int light = Light.AUTO, paint = 0, slab = 0;
     public boolean date = true, h24 = true, music = false, speed = false, shortcuts = false, full = true, lite = false, autoOpen = false, carTap = true;
     public String center = ""; public float yaw = Scene.YAW; public final List<String> favs = new ArrayList<String>(); public boolean customModel = false;
-    /** animation quand on met le contact ; portes et marche arrière sur l'accueil */
-    public boolean sense = true;
+    /** ce que l'accueil montre de la voiture : portes, coffre et capot, marche arrière, régime moteur, température dehors, clignotants ; `speed` pour la vitesse */
+    public boolean sense = true, trunk = true, reverse = true, rpm = false, outside = true, turn = true;
+    /** faut-il écouter la voiture ? Quand l'accueil est caché, seul compte ce qui peut rester ouvert. */
+    boolean listens(boolean visible) { return sense || trunk || visible && (reverse || speed || rpm || outside || turn); }
     /** lecteur de musique : pochette et emplacement */
     public static final int LEFT = 0, MIDDLE = 1, RIGHT = 2; public static final String[] SPOTS = {"À gauche", "Au centre", "À droite"}; public boolean cover = true; public int spot = LEFT;
     /** mode nuit complet : 0 jamais, 1 la nuit, 2 toujours */
@@ -16,7 +18,7 @@ public final class Prefs {
     // l'Aveo telle qu'on l'a personnalisée
     public int rim = 0, rimPaint = 0, tint = 1, band = 0, bandPaint = 0; public String plate = "AVEO";
     /** ce que l'autoradio a appris de la voiture, voir Can.save */
-    public String signals = ""; public boolean direct = false;
+    public String signals = "";
 
     public static final int[] PAINTS = {0xFFF1F3F3, 0xFFA9AFB4, 0xFF4B5157, 0xFF17191C, 0xFF9C1F24, 0xFF1D4E89, 0xFF2F5D50, 0xFFC9822B};
     public static final String[] PAINT_NAMES = {"Blanc", "Argent", "Gris", "Noir", "Rouge", "Bleu", "Vert", "Ocre"};

@@ -2,7 +2,7 @@ package com.habitacle.launcher;
 
 import android.graphics.Canvas; import android.graphics.Paint;
 
-/** « Portes et recul » : ce que l'autoradio sait de la voiture, l'apprentissage porte par porte et le relevé de dépannage. */
+/** « Infos de la voiture » : ce que la voiture transmet et ce que l'accueil en montre, l'apprentissage porte par porte et le relevé de dépannage. */
 final class CanPanel {
     private static final int START = 40, CLOSED = 41, SKIP = 42, RAW = 43, FORGET = 44, END = 45, SHUT = 46; // zones tactiles
     private static final String[] DO = {"Passe la marche arrière", "Ouvre la porte conducteur", "Ouvre la porte passager", "Ouvre la porte arrière gauche", "Ouvre la porte arrière droite", "Ouvre le coffre", "Ouvre le capot"};
@@ -16,13 +16,17 @@ final class CanPanel {
     boolean back() { if (raw) { raw = false; ui.scroll = 0; ui.host.redraw(); return true; } if (learning()) { ui.can.stop(); ui.scroll = 0; ui.host.redraw(); return true; } return false; }
 
     void draw(Canvas c) {
-        if (raw) return; Can k = ui.can; if (learning()) { steps(c); return; } float u = ui.u;
-        ui.sy = ui.wrap(c, k.frames > 0 ? "Le boîtier de la voiture parle : " + k.total + " messages reçus." : k.total > 0 ? "L’autoradio annonce quelques informations, mais pas encore les messages du boîtier." : "Pour l’instant, l’autoradio ne transmet rien de la voiture.", ui.sx + 48 * u, ui.sy + 32 * u, 24 * u, 34 * u, ui.fText, ui.light.panelSoft, ui.sr2 - ui.sx - 96 * u);
-        ui.row(c, k.known() > 0 ? "Refaire l’apprentissage" : "Apprendre, porte par porte", "2 minutes", START, 0); ui.toggle(c, "Afficher sur l’accueil", "La porte s’ouvre aussi dans la 3D", 10, ui.p.sense); int st = k.state();
-        ui.head(c, "Signaux"); for (int p : Can.ORDER) { boolean on = (st >> p & 1) == 1; line(c, Can.NAMES[p], p == Can.RECUL ? on ? "Enclenchée" : k.knows(p) ? "Reconnue" : "Pas encore vue" : on ? p < Scene.HAYON ? "Ouverte" : "Ouvert" : k.knows(p) ? p < Scene.HAYON ? "Reconnue" : "Reconnu" : p < Scene.HAYON ? "Pas encore vue" : "Pas encore vu", on || k.knows(p)); } if (k.knows(Can.UNE)) line(c, Can.NAMES[Can.UNE], (st >> Can.UNE & 1) == 1 ? "Ouverte" : "Reconnue", true);
-        ui.head(c, "Si rien n’arrive"); ui.toggle(c, "Écoute directe du boîtier", "À n’activer que si l’apprentissage ne voit rien", 11, k.direct); ui.row(c, "Relevé à photographier", k.msgs.size() + (k.msgs.size() > 1 ? " signaux" : " signal"), RAW, 0); if (k.known() > 0) ui.row(c, "Oublier les signaux", "", FORGET, 0); ui.sy += 24 * u;
+        if (raw) return; Can k = ui.can; if (learning()) { steps(c); return; } float u = ui.u; Prefs p = ui.p; int st = k.state(); String[] d = Can.tell(st & Can.DOORS), l = Can.tell(st & Can.LIDS); boolean strange = !k.gm && k.known() == 0;
+        ui.sy = ui.wrap(c, k.frames == 0 ? "Rien reçu pour l’instant. Mets le contact et ouvre une porte : la voiture 3D doit faire pareil." : strange ? "La voiture parle, mais Habitacle ne connaît pas ce boîtier : lance l’apprentissage, plus bas." : "La voiture répond. Choisis ce qui s’affiche.", ui.sx + 48 * u, ui.sy + 32 * u, 24 * u, 34 * u, ui.fText, ui.light.panelSoft, ui.sr2 - ui.sx - 96 * u) - 8 * u;
+        ui.toggle(c, "Portes", d != null ? d[0] + " " + d[1] : k.heard(Scene.AVG) ? "Fermées" : "Pas encore reçues", 10, p.sense);
+        ui.toggle(c, k.knows(Scene.CAPOT) ? "Coffre et capot" : "Coffre", l != null ? l[0] + " " + l[1] : k.heard(Scene.HAYON) ? k.knows(Scene.CAPOT) ? "Fermés" : "Fermé" : "Pas encore reçu", 13, p.trunk);
+        ui.toggle(c, "Marche arrière", (st & 1) == 1 ? "Enclenchée" : k.heard(Can.RECUL) ? "Au repos" : "Pas encore reçue", 14, p.reverse);
+        String v = ui.gauge(Can.SPEED), g = ui.speed(); ui.toggle(c, "Vitesse", v.length() > 0 ? v + " km/h" : g.length() > 0 ? g + " km/h, par le GPS" : "Pas encore reçue ; le GPS peut la remplacer", 6, p.speed);
+        v = ui.gauge(Can.RPM); ui.toggle(c, "Régime moteur", v.length() > 0 ? v + " tr/min" : "Pas encore reçu", 15, p.rpm);
+        v = ui.gauge(Can.OUT); ui.toggle(c, "Température dehors", v.length() > 0 ? v.replace("°", "\u00a0°C") : "Pas encore reçue", 16, p.outside);
+        ui.toggle(c, "Clignotants de la voiture 3D", k.turning(ui.host.now()) ? new String[]{"", "À gauche", "À droite", "Des deux côtés"}[k.side()] : k.blinks() ? "Éteints" : "Pas encore reçus", 17, p.turn);
+        ui.head(c, strange ? "Apprentissage" : "Si une porte manque"); ui.row(c, k.known() > 0 ? "Refaire l’apprentissage" : "Apprendre, porte par porte", "2 minutes", START, 0); ui.row(c, "Relevé à photographier", k.msgs.size() + (k.msgs.size() > 1 ? " signaux" : " signal"), RAW, 0); if (k.known() > 0) ui.row(c, "Oublier les signaux", "", FORGET, 0); ui.sy += 24 * u;
     }
-    private void line(Canvas c, String s, String v, boolean on) { float u = ui.u; ui.label(c, s, ui.sx + 48 * u, ui.sy + 34 * u, 24 * u, ui.fText, on ? ui.light.panelInk : ui.light.panelSoft, Paint.Align.LEFT, 0); ui.label(c, v, ui.sr2 - 48 * u, ui.sy + 34 * u, 24 * u, ui.fText, on ? ui.light.panelInk : ui.light.panelSoft, Paint.Align.RIGHT, 0); ui.sy += 50 * u; }
 
     // ---------- apprentissage ----------
     private void steps(Canvas c) {
@@ -34,7 +38,7 @@ final class CanPanel {
             case Can.OPEN: t = DO[p]; s = now - asked > 12000 ? "Rien n’arrive ? Cette information n’est peut-être pas transmise : passe à la suite." : p == Can.RECUL ? "Pied sur le frein, sans rouler, jusqu’au bip." : p < Scene.HAYON ? "Laisse-la ouverte jusqu’au bip." : "Laisse-le ouvert jusqu’au bip."; break;
             case Can.CLOSE: t = p == Can.RECUL ? "Vu ! Repasse au point mort" : p < Scene.HAYON ? "Vu ! Referme-la" : "Vu ! Referme-le"; s = "Deux bips quand c’est enregistré."; break;
             case Can.NOTED: t = "C’est noté"; s = ""; break;
-            default: int n = Integer.bitCount(k.seen); StringBuilder l = new StringBuilder(); for (int q : Can.ORDER) if ((k.seen >> q & 1) == 0) l.append(l.length() > 0 ? ", " : "").append(Can.NAMES[q].toLowerCase(java.util.Locale.FRENCH)); t = n == 0 ? "Rien n’est arrivé" : n == 1 ? "1 signal reconnu" : n + " signaux reconnus"; s = n == 0 ? "Essaie encore avec « Écoute directe du boîtier ». Si rien ne change, photographie le relevé : il dira ce que la voiture transmet." : l.length() == 0 ? "Tout est là : la voiture 3D suit maintenant la vraie." : "Pas reçu : " + l + "."; break;
+            default: int n = Integer.bitCount(k.seen); StringBuilder l = new StringBuilder(); for (int q : Can.ORDER) if ((k.seen >> q & 1) == 0) l.append(l.length() > 0 ? ", " : "").append(Can.NAMES[q].toLowerCase(java.util.Locale.FRENCH)); t = n == 0 ? "Rien n’est arrivé" : n == 1 ? "1 signal reconnu" : n + " signaux reconnus"; s = n == 0 ? "Photographie le relevé : il dira ce que la voiture transmet." : l.length() == 0 ? "Tout est là : la voiture 3D suit maintenant la vraie." : "Pas reçu : " + l + "."; break;
         }
         if (moving()) { ui.label(c, k.position() + " sur " + Can.count(), x, y, 24 * u, ui.fText, soft, Paint.Align.LEFT, 0); y += 62 * u; } else y += 16 * u;
         y = ui.wrap(c, t, x, y, 40 * u, 50 * u, ui.fWide, ink, max); if (s.length() > 0) y = ui.wrap(c, s, x, y + 6 * u, 26 * u, 38 * u, ui.fText, soft, max);

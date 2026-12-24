@@ -20,19 +20,19 @@ public final class Player {
         keys(c, a, right ? x + 14 * u - 3 * bs - 20 * u : x - 14 * u, y - bs, has, ui.light.ink); y -= bs;
         if (has && length > 0) { y -= 8 * u; bar(c, right ? x - max : x, y, max, ink, a); }
         if (y - 68 * u < ui.padT + 268 * u) { // presque plus de place sous l'heure : une seule ligne
-            float s = b == null ? 0 : 42 * u, in = b == null ? 0 : s + 12 * u; if (b != null) picture(c, b, right ? x - max : x, y - 6 * u - s, s, a);
+            float s = b == null ? 0 : 42 * u, in = b == null ? 0 : s + 12 * u; if (b != null) ui.picture(c, b, right ? x - max : x, y - 6 * u - s, s, a);
             roll(c, !has ? "Pas de musique" : ui.artist.length() > 0 ? ui.title + ", " + ui.artist : ui.title, right ? x : x + in, y - 18 * u, 26 * u, ui.fWide, ink, max - in, right); return y - 62 * u;
         }
         float top = ui.padT + 285 * u + keep, free = y - 82 * u - top; boolean big = b != null && free >= 84 * u; float s = 58 * u, in = b != null && !big ? s + 14 * u : 0, tx = right ? x : x + in;
         roll(c, has ? ui.artist : "Lance un morceau", tx, y - 14 * u, 22 * u, ui.fText, soft, max - in, right); roll(c, has ? ui.title : "Pas de musique", tx, y - 46 * u, 26 * u, ui.fWide, ink, max - in, right);
         if (b == null) return y - 96 * u;
-        if (!big) { picture(c, b, right ? x - max : x, y - 10 * u - s, s, a); return y - 96 * u; }
-        s = Math.min(150 * u, free); y -= 82 * u; picture(c, b, right ? x - s : x, y - s, s, a); return y - s - 24 * u;
+        if (!big) { ui.picture(c, b, right ? x - max : x, y - 10 * u - s, s, a); return y - 96 * u; }
+        s = Math.min(150 * u, free); y -= 82 * u; ui.picture(c, b, right ? x - s : x, y - s, s, a); return y - s - 24 * u;
     }
     /** En bandeau, centré au-dessus du bouton CarPlay. */
     void band(Canvas c, float a, float y) {
         float u = ui.u, bs = 60 * u, bh = 92 * u, bw = Math.min(ui.w * .54f, 640 * u), l = ui.w / 2 - bw / 2, r = l + bw, t = y - bh; Light k = ui.light; boolean has = track(); Bitmap b = art(); ui.box(c, l, t, r, y, 24 * u, Ui.alpha(k.panel, a * .92f));
-        float x = l + 24 * u, kx = r - 3 * bs - 20 * u - 10 * u; if (b != null) { picture(c, b, l + 12 * u, t + 12 * u, 68 * u, a); x = l + 98 * u; } keys(c, a, kx, t + 16 * u, has, k.panelInk);
+        float x = l + 24 * u, kx = r - 3 * bs - 20 * u - 10 * u; if (b != null) { ui.picture(c, b, l + 12 * u, t + 12 * u, 68 * u, a); x = l + 98 * u; } keys(c, a, kx, t + 16 * u, has, k.panelInk);
         float max = kx - x - 14 * u; boolean line = has && length > 0; float up = line ? 6 * u : 0; roll(c, has ? ui.title : "Pas de musique", x, t + 43 * u - up, 26 * u, ui.fWide, Ui.alpha(k.panelInk, a), max, false); roll(c, has ? ui.artist : "Lance un morceau", x, t + 72 * u - up, 22 * u, ui.fText, Ui.alpha(k.panelInk, a * .8f), max, false);
         if (line) bar(c, x, t + 78 * u, max, Ui.alpha(k.panelInk, a), a);
     }
@@ -42,7 +42,6 @@ public final class Player {
         float u = ui.u, bs = 60 * u; for (int i = 0; i < 3; i++) { float bx = x + i * (bs + 10 * u); ui.media(c, i, bx + bs / 2, y + bs / 2, Ui.alpha(col, a * (has ? 1 : .45f) * (ui.down(Ui.H_MEDIA, i) ? .5f : 1))); if (ui.mode() == Ui.HOME) ui.hit(Ui.H_MEDIA, i, bx, y - 6 * u, bx + bs + 6 * u, y + bs + 8 * u); }
     }
     private void bar(Canvas c, float x, float y, float w, int col, float a) { float h = 4 * ui.u, d = done(); ui.box(c, x, y, x + w, y + h, h / 2, Ui.alpha(col, a * .22f)); if (d > 0) ui.box(c, x, y, x + Math.max(h, w * d), y + h, h / 2, col); if (ui.playing && d < 1 && ui.mode() == Ui.HOME) ui.host.later(1000); }
-    private void picture(Canvas c, Bitmap b, float x, float y, float s, float a) { ui.r.set(x, y, x + s, y + s); ui.fill.setColor(0xFF000000); ui.fill.setAlpha(Math.round(255 * Math.max(0, Math.min(1, a)))); c.drawBitmap(b, null, ui.r, ui.fill); ui.fill.setAlpha(255); }
     /** Une ligne de texte. Trop longue, elle défile en boucle, avec une pause à chaque retour au début. */
     private void roll(Canvas c, String s, float x, float y, float size, Typeface f, int col, float max, boolean right) {
         ui.text.setTypeface(f); ui.text.setTextSize(size); float tw = ui.text.measureText(s); if (tw <= max) { ui.label(c, s, x, y, size, f, col, right ? Paint.Align.RIGHT : Paint.Align.LEFT, 0); return; }

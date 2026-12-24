@@ -8,10 +8,10 @@ Habitacle est un écran d'accueil Android pour autoradio, centré sur CarPlay (Z
 
 ## Installer
 
-**[Télécharger Habitacle 1.4-exp3](https://github.com/MichelCaboEmu/habitacle/raw/experimental/publication-experimentale/Habitacle-1.4-exp3.apk)**, avec le navigateur de l'autoradio, par clé USB ou par ADB :
+**[Télécharger Habitacle 1.4-exp4](https://github.com/MichelCaboEmu/habitacle/raw/experimental/publication-experimentale/Habitacle-1.4-exp4.apk)**, avec le navigateur de l'autoradio, par clé USB ou par ADB :
 
     adb connect ADRESSE_DE_L_AUTORADIO:5555
-    adb install -r Habitacle-1.4-exp3.apk
+    adb install -r Habitacle-1.4-exp4.apk
 
 C'est une autre appli, « Habitacle exp. ». Elle s'installe à côté de la version stable, avec ses propres réglages et ses propres mises à jour, et ne la remplace jamais. Au prochain appui sur le bouton d'accueil, Android demande laquelle utiliser. Pour revenir en arrière, désinstalle « Habitacle exp. ».
 
@@ -23,15 +23,20 @@ Ensuite, Habitacle cherche lui-même une nouvelle version à l'ouverture puis to
 - **Personnaliser l'Aveo.** Peinture, 4 modèles de jantes, 4 teintes de vitres, 4 styles de bandes et la plaque, avec le texte de ton choix.
 - **Lecteur de musique.** Titre, artiste, avancement et pochette de l'appli qui joue, y compris la musique de l'iPhone avec [DiPlay](https://github.com/shihabal3amri/DiPlay). Les titres longs défilent. Dans **Réglages > Musique** : la pochette, et l'emplacement (à gauche, au centre ou à droite).
 - **Mode nuit complet.** Écran noir avec l'heure et le bouton CarPlay : jamais, la nuit ou toujours. Toucher l'écran rallume tout pendant quelques secondes.
-- **Portes et marche arrière.** La porte ouverte s'ouvre aussi sur la voiture en 3D, si le boîtier de la voiture transmet l'information à l'autoradio.
+- **Infos de la voiture.** La porte ou le coffre ouvert s'ouvre aussi sur la voiture en 3D, les feux de recul et les clignotants s'allument. L'accueil peut aussi montrer la vitesse, le régime moteur et la température dehors.
+- **Réglages voiture.** Un bouton en haut des réglages ouvre l'appli de réglages du constructeur (`com.xyauto.Settings`), à côté de celui d'Android.
 
-### Apprendre les portes
+### Infos de la voiture
 
-Chaque boîtier CAN a son propre langage. Habitacle apprend donc le tien en regardant ce qui change quand tu ouvres une porte.
+**Réglages > Infos de la voiture** montre ce que la voiture transmet, avec un interrupteur par information pour choisir ce qui s'affiche.
+
+Avec un boîtier CAN Raise réglé sur Chevrolet (Aveo 2011 à 2014), il n'y a rien à préparer : Habitacle connaît ses messages. La vitesse, le régime, la température et les clignotants dépendent de ce que la voiture envoie. Sans vitesse, le GPS prend le relais.
+
+Pour un autre boîtier, ou si une porte manque, Habitacle peut apprendre en regardant ce qui change quand tu l'ouvres.
 
 1. Contact mis, moteur arrêté, au point mort, tout fermé.
-2. **Réglages > Portes et recul > Apprendre, porte par porte**, puis suis l'écran. Un bip : c'est vu, referme. Deux bips : c'est enregistré.
-3. Si rien n'arrive, active **Écoute directe du boîtier** et recommence. Si rien ne vient encore, ouvre **Relevé à photographier** : cette page montre tout ce que l'autoradio reçoit.
+2. En bas de la page, touche **Apprendre, porte par porte**, puis suis l'écran. Un bip : c'est vu, referme. Deux bips : c'est enregistré.
+3. Si rien n'arrive, ouvre **Relevé à photographier** : cette page montre tout ce que l'autoradio reçoit.
 
 Habitacle ne fait qu'écouter : il demande à l'appli du boîtier une copie de ses messages, et n'envoie aucune commande à la voiture.
 
@@ -41,7 +46,7 @@ Beaucoup d'autoradios ferment les applis quand ils se mettent en veille. Habitac
 
 1. Vérifie qu'Habitacle est l'écran d'accueil choisi, et que **Animation de démarrage** est sur **Toujours**.
 2. Si les réglages proposent **Donner cet accès**, accepte : Android relance alors Habitacle après la veille. Il ne lit aucune notification.
-3. Sinon, photographie **Réglages > Portes et recul > Relevé à photographier** : la colonne de droite liste les derniers réveils.
+3. Sinon, photographie **Réglages > Infos de la voiture > Relevé à photographier** : la colonne de droite liste les derniers réveils.
 
 ## Publier une nouvelle version
 
@@ -59,7 +64,7 @@ La clé de signature n'est pas dans ce dépôt et ne doit jamais y être. Androi
 - `app/experimental/` : le nom, l'icône et le numéro de la version expérimentale.
 - `publication/` et `publication-experimentale/` : l'APK et `version.json`, que l'autoradio lit pour se mettre à jour.
 - `car/` : les scripts qui préparent la voiture. `obj.py` lit le modèle, `aveo.py` règle l'échelle et les matières, `lod.py` retire les parties cachées et allège, `bake_aveo.py` calcule les ombres. `pieces.py` sépare les portes, le coffre, le capot, les vitres et les jantes, `jantes.py` dessine les trois autres jantes. `build.py` et `bake.py` produisent l'ancienne citadine générique.
-- `test/` : le banc d'essai, qui exécute l'interface, la 3D et le téléchargement sur un ordinateur (`test/run.sh Gestes`, `Musique`, `MiseAJour`, `Scenarios`, `Reveil` pour la veille, et `Portes` qui simule 6 boîtiers CAN).
+- `test/` : le banc d'essai, qui exécute l'interface, la 3D et le téléchargement sur un ordinateur (`test/run.sh Gestes`, `Musique`, `MiseAJour`, `Scenarios`, `Reveil` pour la veille, et `Portes` qui simule 7 boîtiers CAN).
 - `build.sh` : construit l'APK sous Ubuntu (paquets aapt, dalvik-exchange, zipalign, apksigner, android-sdk-platform-23).
 
 ## Crédits

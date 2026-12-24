@@ -22,7 +22,7 @@ public final class Scene implements GLSurfaceView.Renderer {
     // pièces mobiles : mêmes numéros que car/pieces.py
     public static final int AVG = 1, AVD = 2, ARG = 3, ARD = 4, HAYON = 5, CAPOT = 6;
     private static final float[][] CHARNIERE = {null, {.665f, .775f, -62}, {.665f, -.775f, 62}, {-.405f, .775f, -60}, {-.405f, -.775f, 60}, {-1.585f, 1.395f, 72}, {1.035f, .958f, -50}}; // axe, puis ouverture maximale en degrés
-    private volatile int doors; private volatile boolean reversing; private final float[] leaf = new float[7], move = new float[28]; private float backLight, cabin;
+    private volatile int doors, blink; private volatile boolean reversing; private final float[] leaf = new float[7], move = new float[28]; private float backLight, cabin;
     // apparence de l'Aveo
     public volatile int rimPaint, tint = 1, band, bandPaint = 0xFF17191C; /** peinture, reflet et netteté des jantes ; rimPaint = 0 garde l'aluminium d'origine */ public volatile float rimShine = .3f, rimSharp = .6f;
     private volatile Mesh rimNew; private volatile boolean rimDirty; private final List<int[]> rims = new ArrayList<int[]>(); private volatile Bitmap plate; private volatile boolean plateDirty; private int texPlate;
@@ -70,6 +70,8 @@ public final class Scene implements GLSurfaceView.Renderer {
     public void doors(int mask) { doors = mask; }
     public int doors() { return doors; }
     public void reverse(boolean on) { reversing = on; }
+    /** clignotants allumés : 1 à gauche, 2 à droite */
+    public void blink(int sides) { blink = sides; }
     public void view(int v) { view = v; }
     /** se place comme si ces pièces étaient ouvertes, sans les ouvrir */
     public void look(int mask) { look = mask; }
@@ -190,9 +192,10 @@ public final class Scene implements GLSurfaceView.Renderer {
             GLES20.glUniform3f(loc(pf, "uShadow"), l.shadow[0], l.shadow[1], l.shadow[2]); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texShadow); drawQuad();
             GLES20.glDisable(GLES20.GL_BLEND); GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT);
             car(l, 1, head, back);
-            if (!single && (head > .02f || back > .02f)) { // halo des phares et des feux, seulement vus de face
+            int turning = blink; if (!single && (head > .02f || back > .02f || turning != 0)) { // halo des phares et des feux, seulement vus de face
                 GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE); use(pg, l); GLES20.glUniformMatrix4fv(loc(pg, "uInv"), 1, false, inv, 0); int ink = loc(pg, "uInk"), re = loc(pg, "uRect"); float f = .45f + .55f * low;
-                for (int i = 0; i < LAMPS.length; i++) for (int s = -1; s <= 1; s += 2) glow(LAMPS[i], s, (i < 3 ? head * (1 + (i < 2 ? flash * .15f : 0)) : back) * f, i < 2 ? 1 + flash * 1.35f : 1, i == 2, ink, re); GLES20.glDisable(GLES20.GL_BLEND);
+                for (int i = 0; i < LAMPS.length; i++) for (int s = -1; s <= 1; s += 2) glow(LAMPS[i], s, (i < 3 ? head * (1 + (i < 2 ? flash * .15f : 0)) : back) * f, i < 2 ? 1 + flash * 1.35f : 1, i == 2 ? RED : WHITE, ink, re);
+                for (int i = 0; i < BLINKERS.length; i++) for (int s = -1; s <= 1; s += 2) if ((turning & (s > 0 ? 1 : 2)) != 0) glow(BLINKERS[i], s, 1, 1, ORANGE, ink, re); GLES20.glDisable(GLES20.GL_BLEND);
             }
         }
         if (moving && more != null) more.run(); // la dernière image, à l'arrêt, est toujours la version détaillée
@@ -205,11 +208,13 @@ public final class Scene implements GLSurfaceView.Renderer {
     }
     // position, sens (1 avant, -1 arrière), rayon, force : deux phares, le feu rouge, le feu de recul
     private static final float[][] LAMPS = {{1.78f, .491f, .6455f, 1, .20f, .75f}, {1.69f, .637f, .675f, 1, .26f, .95f}, {-1.86f, .60f, .80f, -1, .20f, .45f}, {-1.87f, .622f, .842f, -1, .19f, .80f}};
-    private void glow(float[] g, int side, float force, float wide, boolean red, int ink, int re) {
+    // clignotants : avant, arrière
+    private static final float[][] BLINKERS = {{1.63f, .725f, .70f, 1, .18f, 1.7f}, {-1.83f, .62f, .74f, -1, .18f, 1.5f}}; private static final float[] WHITE = {1, .95f, .86f}, RED = {1, .12f, .08f}, ORANGE = {1, .45f, .03f};
+    private void glow(float[] g, int side, float force, float wide, float[] col, int ink, int re) {
         if (force < .02f) return;
         float x = g[0], y = g[1] * side, z = g[2], vx = eye[0] - x, vy = eye[1] - y, vz = eye[2] - z, n = (float) Math.sqrt(vx * vx + vy * vy + vz * vz); float face = (vx * g[3] * .94f + vy * side * .34f) / n; if (face < .12f) return; // le phare regarde devant et un peu sur le côté
         float cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12], cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13], cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]; if (cw < .2f) return; cx /= cw; cy /= cw; float ry = g[4] * wide * 5.67f / cw, rx = ry * h / w, a = force * g[5] * Math.min(1, (face - .12f) * 1.9f);
-        GLES20.glUniform4f(re, cx - rx, cy - ry, cx + rx, cy + ry); if (red) GLES20.glUniform4f(ink, 1, .12f, .08f, a); else GLES20.glUniform4f(ink, 1, .95f, .86f, a); drawQuad();
+        GLES20.glUniform4f(re, cx - rx, cy - ry, cx + rx, cy + ry); GLES20.glUniform4f(ink, col[0], col[1], col[2], a); drawQuad();
     }
     private void drawQuad() { GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quad); GLES20.glEnableVertexAttribArray(0); for (int i = 1; i < ATTR.length; i++) GLES20.glDisableVertexAttribArray(i); GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, 0); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4); }
     private int loc(int p, String n) { return GLES20.glGetUniformLocation(p, n); }

@@ -3,14 +3,16 @@ package com.habitacle.launcher;
 import java.util.ArrayList; import java.util.LinkedHashMap; import java.util.List; import java.util.Map;
 
 /**
- * Ce que la voiture raconte à l'autoradio : portes, coffre, capot, marche arrière.
- * Chaque boîtier CAN a son propre code, et celui de l'Aveo n'est publié nulle part : on l'apprend en ouvrant chaque porte une fois.
- * Un message = un nom et des octets. On cherche le bit qui bouge à l'ouverture et revient à la fermeture.
+ * Ce que la voiture raconte à l'autoradio : portes, coffre, marche arrière, vitesse, régime, température, clignotants.
+ * Chaque boîtier CAN a son propre code. Celui des Chevrolet (Raise, réglage « GM ») est connu ; pour un autre, on l'apprend en ouvrant chaque porte une fois.
+ * Un message = un nom et des octets. L'apprentissage cherche le bit qui bouge à l'ouverture et revient à la fermeture.
  */
 public final class Can {
     // numéros des pièces : 0, puis ceux de Scene (AVG … CAPOT) ; UNE = « une porte », quand le boîtier ne dit pas laquelle
     public static final int RECUL = 0, UNE = 7, N = 8;
     public static final String[] NAMES = {"Marche arrière", "Porte conducteur", "Porte passager", "Porte arrière gauche", "Porte arrière droite", "Coffre", "Capot", "Une porte"};
+    /** les quatre portes, dont celle qu'on ne sait pas nommer ; ce qui s'ouvre en hauteur */
+    static final int DOORS = 1 << Scene.AVG | 1 << Scene.AVD | 1 << Scene.ARG | 1 << Scene.ARD | 1 << UNE, LIDS = 1 << Scene.HAYON | 1 << Scene.CAPOT;
     static final int[] ORDER = {Scene.AVG, Scene.AVD, Scene.ARG, Scene.ARD, Scene.HAYON, Scene.CAPOT, RECUL};
     private static final String DIRECT = "annonce"; private static final int KEYS = 160, BYTES = 64; // au-delà, un appareil bavard remplirait la mémoire
 
@@ -26,36 +28,68 @@ public final class Can {
         final String key; final int at; final boolean on; Bit(String k, int a, boolean o) { key = k; at = a; on = o; }
         boolean same(Bit o) { return at == o.at && key.equals(o.key); }
     }
+    /** boîtier Raise des Chevrolet : portes et coffre, tels que l'appli d'origine les lit. Le capot n'est pas transmis. */
+    private static final Bit[] GM = new Bit[N]; static { int[] p = {Scene.AVD, Scene.AVG, Scene.ARD, Scene.ARG, Scene.HAYON}; for (int i = 0; i < p.length; i++) GM[p[i]] = new Bit("#2E 24", i, true); }
     static boolean bit(byte[] d, int b) { return b >> 3 < d.length && (d[b >> 3] >> (7 - (b & 7)) & 1) == 1; }
 
     final Map<String, Msg> msgs = new LinkedHashMap<String, Msg>(); private final Bit[] map = new Bit[N]; private int bits, told; private long reverseAt;
     /** nombre de messages reçus depuis le début de l'écoute ; dont trames brutes du boîtier */
     public int total, frames;
-    /** écoute directe du boîtier demandée ; lignes d'identité pour le relevé */
+    /** le boîtier est celui des Chevrolet : inutile d'apprendre. Un signal appris garde la priorité. */
+    public boolean gm;
     /** pour le relevé : l'autoradio, et ses derniers réveils */
-    public boolean direct; public String[] info = {}, log = {};
+    public String[] info = {}, log = {};
 
     // ---------- état ----------
     /** un bit par pièce ouverte ; le bit 0 est la marche arrière */
     public int state() { return bits | told; }
-    public boolean knows(int piece) { return map[piece] != null; }
+    private Bit of(int p) { return map[p] != null || !gm ? map[p] : GM[p]; }
+    public boolean knows(int piece) { return of(piece) != null; }
+    /** le message qui porte cette pièce est-il déjà arrivé ? */
+    public boolean heard(int piece) { Bit b = of(piece); return b != null && msgs.containsKey(b.key) || piece == RECUL && reverseAt > 0; }
+    /** nombre de signaux appris */
     public int known() { int n = 0; for (Bit b : map) if (b != null) n++; return n; }
-    /** vrai si l'un des signaux appris vient des trames brutes : il faut alors les redemander à l'autoradio */
-    public boolean needsFrames() { for (Bit b : map) if (b != null && b.key.startsWith("#")) return true; return false; }
-    public void forget() { for (int i = 0; i < N; i++) map[i] = null; bits = 0; }
+    /** vrai si des signaux viennent des trames brutes : il faut alors les demander à l'autoradio */
+    public boolean needsFrames() { for (int p = 0; p < N; p++) { Bit b = of(p); if (b != null && b.key.startsWith("#")) return true; } return false; }
+    public void forget() { for (int i = 0; i < N; i++) map[i] = null; read(); }
+    /** relit l'état dans les derniers messages reçus */
+    private void read() { bits = 0; for (int p = 0; p < N; p++) { Bit b = of(p); Msg m = b == null ? null : msgs.get(b.key); if (m != null && bit(m.now, b.at) == b.on) bits |= 1 << p; } }
     /** plus d'écoute : on ne sait plus rien */
-    public void silence() { bits = told = 0; bufs.clear(); }
+    public void silence() { bits = told = lamps = 0; java.util.Arrays.fill(value, Float.NaN); bufs.clear(); }
     /** marche arrière annoncée directement par l'autoradio */
     public void reverse(boolean on, long t) { told = on ? 1 : 0; reverseAt = t; total++; if (on && step == OPEN && piece == RECUL) spoken = true; }
     /** L'annonce de fin manque sur certains autoradios : une manœuvre ne dure pas deux minutes. */
     public boolean expire(long t) { if (told == 0 || t - reverseAt < 120000) return false; told = 0; return true; }
 
+    // ---------- mesures ----------
+    /** vitesse en km/h, régime en tr/min, température extérieure en °C */
+    public static final int SPEED = 0, RPM = 1, OUT = 2; private final float[] value = {Float.NaN, Float.NaN, Float.NaN}; private final long[] stamp = new long[3], exact = new long[3]; private boolean probe; private int lamps; private long lampsAt; static final int STALE = 5000, BEAT = 400;
+    private boolean set(int k, float v, long t) { boolean ch = value[k] != v; value[k] = v; stamp[k] = t; return ch; }
+    private boolean measure(int k, float v, long t) { exact[k] = t; return set(k, v, t); }
+    /** La même mesure, arrondie, dans une annonce de l'autoradio : elle ne sert que si les trames ne l'apportent pas. Vrai si elle change. */
+    boolean announce(int k, int v, long t) { return (exact[k] == 0 || t - exact[k] > STALE) && set(k, v, t); }
+    /** Dernière mesure, ou NaN si elle n'est jamais venue. Une vitesse qui ne vient plus n'est plus vraie, sauf à l'arrêt : certains boîtiers ne parlent qu'aux changements. */
+    public float value(int k, long t) { return k != OUT && value[k] != 0 && t - stamp[k] > STALE ? Float.NaN : value[k]; }
+    /** clignotants allumés à cet instant : 1 à gauche, 2 à droite. Si le boîtier dit seulement « en marche », on bat la mesure à sa place. */
+    public int lamps(long t) { return turning(t) && (t - lampsAt) / BEAT % 2 == 0 ? lamps : 0; }
+    boolean turning(long t) { return lamps != 0 && t - lampsAt < 60000; }
+    /** ms avant que les clignotants s'allument ou s'éteignent */
+    int beat(long t) { return BEAT - (int) ((t - lampsAt) % BEAT) + 5; }
+    /** le boîtier a-t-il déjà parlé des clignotants ? De quel côté sont-ils mis ? */
+    boolean blinks() { return lampsAt > 0; } int side() { return lamps; }
+    /** Les mesures du boîtier Raise. */
+    private boolean gauges(String key, byte[] d, long t) {
+        if (key.equals("#2E 7D") && d.length > 2) { int n = (d[2] & 255) << 8 | d[1] & 255; if (d[0] == 3) return measure(SPEED, n / 100f, t); if (d[0] == 10) return measure(RPM, n / 4f, t); if (d[0] == 1) { int w = d[1] >> 4 & 1 | d[1] >> 2 & 2; if (w == lamps) return false; lamps = w; lampsAt = t; return true; } }
+        else if (key.equals("#2E 03") && d.length > 5) { int c = d[5] & 255; if (c > 88) c -= 256; if (c < -45 || c > 65) return false; probe |= c != 0 && c != -1; if (probe) return measure(OUT, c, t); } // rien que des 00 ou des FF : une voiture sans sonde
+        return false;
+    }
+
     // ---------- réception ----------
-    /** Reçoit un message ; vrai si l'état d'une pièce a changé. */
+    /** Reçoit un message ; vrai si l'état d'une pièce ou une mesure a changé. */
     public boolean feed(String key, byte[] d, long t) {
         if (d == null || d.length == 0) return false; if (d.length > BYTES) d = java.util.Arrays.copyOf(d, BYTES); total++; Msg m = msgs.get(key); if (m == null) { if (msgs.size() >= KEYS) return false; msgs.put(key, m = new Msg(key)); }
         m.count++; m.at = t; m.now = d.clone(); if (step == REST) { if (m.rest == null) m.rest = m.now; for (int i = 0; i < BYTES; i++) m.noise[i] |= at(d, i) ^ at(m.rest, i); }
-        else if (step == OPEN || step == CLOSE) watch(m, t); int was = bits; for (int p = 0; p < N; p++) { Bit b = map[p]; if (b != null && b.key.equals(key)) { if (bit(d, b.at) == b.on) bits |= 1 << p; else bits &= ~(1 << p); } } return bits != was;
+        else if (step == OPEN || step == CLOSE) watch(m, t); int was = bits; for (int p = 0; p < N; p++) { Bit b = of(p); if (b != null && b.key.equals(key)) { if (bit(d, b.at) == b.on) bits |= 1 << p; else bits &= ~(1 << p); } } return bits != was | (gm && gauges(key, d, t));
     }
     private static byte at(byte[] d, int i) { return i < d.length ? d[i] : 0; }
 
@@ -119,7 +153,7 @@ public final class Can {
     private void resolve() {
         Map<String, Integer> votes = new LinkedHashMap<String, Integer>(); for (int p : ORDER) { List<String> once = new ArrayList<String>(); for (Bit b : found.get(p)) if (owners(b) == 1 && !once.contains(b.key)) { once.add(b.key); Integer n = votes.get(b.key); votes.put(b.key, n == null ? 1 : n + 1); } }
         Bit common = null; for (int p : ORDER) { if ((seen >> p & 1) == 0) continue; Bit best = null; int score = -1; for (Bit b : found.get(p)) { if (owners(b) != 1) continue; int v = votes.get(b.key) * 100 + 64 - (b.at >> 3); if (v > score) { score = v; best = b; } } map[p] = best; if (best == null) for (Bit b : found.get(p)) if (owners(b) < N && (common == null || owners(b) > owners(common))) common = b; }
-        if (seen != 0) map[UNE] = common; bits = 0; for (int p = 0; p < N; p++) { Bit b = map[p]; Msg m = b == null ? null : msgs.get(b.key); if (m != null && bit(m.now, b.at) == b.on) bits |= 1 << p; }
+        if (seen != 0) map[UNE] = common; read();
     }
     private int owners(Bit b) { Msg m = msgs.get(b.key); if (m != null && bit(m.noise, b.at)) return N; int n = 0; for (int p : ORDER) for (Bit o : found.get(p)) if (o.same(b)) { n++; break; } return n; }
 
