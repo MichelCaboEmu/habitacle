@@ -1,5 +1,5 @@
 import com.habitacle.launcher.*; import java.nio.file.*; import java.io.*;
 public class Import { public static void main(String[] a) throws Exception { byte[] f=Files.readAllBytes(Paths.get(a[0])); long t=System.nanoTime(); Mesh m=Glb.load(f,0,null); System.out.println("import "+(System.nanoTime()-t)/1000000+" ms, "+m.nv+" sommets, "+m.idx.length/3+" triangles"); 
   java.lang.reflect.Method w=Mesh.class.getDeclaredMethod("write",DataOutputStream.class); w.setAccessible(true); DataOutputStream o=new DataOutputStream(new BufferedOutputStream(new FileOutputStream("/tmp/imp.bin"))); w.invoke(m,o); o.close();
-  Banc b=new Banc(1280,720); b.demoApps(); b.scene.mesh(Banc.car("/tmp/imp.bin")); b.ui.time(b.cal); b.shot("import"); b.scene.yaw(215); b.shot("import_ar"); b.scene.mesh(Banc.car(Banc.A+"aveo_detail.bin"),Banc.car(Banc.A+"aveo_leger.bin")); b.shot("origine_ar"); b.scene.yaw(33); b.scene.snapDive(.5f); b.shot("plongee"); 
+  Banc b=new Banc(1280,720); b.demoApps(); b.scene.mesh(Banc.car("/tmp/imp.bin")); b.ui.time(b.cal); b.shot("import"); b.scene.yaw(215); b.shot("import_ar"); b.aveo(); b.shot("origine_ar"); b.scene.yaw(33); b.scene.snapDive(.5f); b.shot("plongee"); 
   String[] bad={"abc","glTF"}; for(String s:bad) try{ Glb.load(s.getBytes(),0,null); System.out.println("??"); }catch(IOException e){ System.out.println("refusé : "+e.getMessage()); } } }

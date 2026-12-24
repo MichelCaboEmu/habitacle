@@ -5,9 +5,9 @@ hdr=open('/usr/include/GLES2/gl2.h').read()
 val={m[0]:m[1] for m in re.findall(r'#define (GL_\w+)\s+(0x[0-9A-Fa-f]+|\d+)',hdr)}
 F={ # nom: (retour, args)  b=ByteBuffer/null  s=String  I=int[]+offset  f[]=float[]+offset
 'glCreateProgram':('int',''),'glCreateShader':('int','i'),'glAttachShader':('void','ii'),'glCompileShader':('void','i'),'glLinkProgram':('void','i'),'glUseProgram':('void','i'),
-'glEnable':('void','i'),'glDisable':('void','i'),'glClear':('void','i'),'glActiveTexture':('void','i'),'glBindTexture':('void','ii'),'glBindBuffer':('void','ii'),'glBlendFunc':('void','ii'),'glDepthMask':('void','z'),
+'glEnable':('void','i'),'glDisable':('void','i'),'glClear':('void','i'),'glActiveTexture':('void','i'),'glBindTexture':('void','ii'),'glBindBuffer':('void','ii'),'glBlendFunc':('void','ii'),'glBlendFuncSeparate':('void','iiii'),'glDepthFunc':('void','i'),'glCullFace':('void','i'),'glUniform2f':('void','iff'),'glDepthMask':('void','z'),
 'glTexParameteri':('void','iii'),'glPixelStorei':('void','ii'),'glDrawArrays':('void','iii'),'glEnableVertexAttribArray':('void','i'),'glDisableVertexAttribArray':('void','i'),
-'glGenerateMipmap':('void','i'),'glUniform1f':('void','if'),'glUniform3f':('void','ifff'),'glUniform4f':('void','iffff'),'glViewport':('void','iiii'),'glClearColor':('void','ffff'),'glColorMask':('void','zzzz')}
+'glGenerateMipmap':('void','i'),'glFinish':('void',''),'glUniform1f':('void','if'),'glUniform3f':('void','ifff'),'glUniform4f':('void','iffff'),'glViewport':('void','iiii'),'glClearColor':('void','ffff'),'glColorMask':('void','zzzz')}
 J={'i':'int','f':'float','z':'boolean'}; C={'i':'jint','f':'jfloat','z':'jboolean'}
 j='package android.opengl;\nimport java.nio.Buffer;\npublic class GLES20 {\n static { System.load(new java.io.File("build/libgl.so").getAbsolutePath()); }\n public static native void init(int w,int h); public static native void read(int[] px,int w,int h); public static native String info(); public static native int glGetError();\n'
 c='#include <jni.h>\n#include <EGL/egl.h>\n#include <EGL/eglext.h>\n#include <GLES3/gl3.h>\n#include <stdlib.h>\nstatic GLuint ms,rs;\n#define N(r,n) JNIEXPORT r JNICALL Java_android_opengl_GLES20_##n\n'
@@ -19,7 +19,7 @@ j+=''' public static native void glShaderSource(int s,String t); public static n
  public static native String glGetProgramInfoLog(int p); public static native String glGetShaderInfoLog(int p);
  public static native void glGetProgramiv(int p,int w,int[] o,int k); public static native void glGetShaderiv(int p,int w,int[] o,int k); public static native void glGenBuffers(int n,int[] o,int k); public static native void glGenTextures(int n,int[] o,int k); public static native void glDeleteBuffers(int n,int[] o,int k);
  public static native void glBufferData(int t,int n,Buffer b,int u); public static native void glTexImage2D(int t,int l,int f,int w,int h,int b,int g,int y,Buffer d);
- public static native void glUniformMatrix4fv(int l,int n,boolean t,float[] v,int o); public static native void glUniform4fv(int l,int n,float[] v,int o); public static native void glVertexAttribPointer(int i,int n,int t,boolean z,int s,int o); public static native void glDrawElements(int m,int n,int t,int o);
+ public static native void glUniformMatrix4fv(int l,int n,boolean t,float[] v,int o); public static native void glUniformMatrix3fv(int l,int n,boolean t,float[] v,int o); public static native void glUniform4fv(int l,int n,float[] v,int o); public static native void glVertexAttribPointer(int i,int n,int t,boolean z,int s,int o); public static native void glDrawElements(int m,int n,int t,int o);
 }
 '''
 c+='''
@@ -37,6 +37,7 @@ N(void,glDeleteBuffers)(JNIEnv*e,jclass k,jint n,jintArray o,jint q){jint v[8];(
 N(void,glBufferData)(JNIEnv*e,jclass k,jint t,jint n,jobject b,jint u){glBufferData(t,n,b?(*e)->GetDirectBufferAddress(e,b):0,u);}
 N(void,glTexImage2D)(JNIEnv*e,jclass k,jint t,jint l,jint f,jint w,jint h,jint b,jint g,jint y,jobject d){glTexImage2D(t,l,f,w,h,b,g,y,d?(*e)->GetDirectBufferAddress(e,d):0);}
 N(void,glUniformMatrix4fv)(JNIEnv*e,jclass k,jint l,jint n,jboolean t,jfloatArray v,jint o){jfloat m[16];(*e)->GetFloatArrayRegion(e,v,o,16,m);glUniformMatrix4fv(l,n,t,m);}
+N(void,glUniformMatrix3fv)(JNIEnv*e,jclass k,jint l,jint n,jboolean t,jfloatArray v,jint o){jfloat m[9];(*e)->GetFloatArrayRegion(e,v,o,9,m);glUniformMatrix3fv(l,n,t,m);}
 N(void,glUniform4fv)(JNIEnv*e,jclass k,jint l,jint n,jfloatArray v,jint o){jfloat m[64];(*e)->GetFloatArrayRegion(e,v,o,4*n,m);glUniform4fv(l,n,m);}
 N(void,glVertexAttribPointer)(JNIEnv*e,jclass k,jint i,jint n,jint t,jboolean z,jint s,jint o){glVertexAttribPointer(i,n,t,z,s,(void*)(long)o);}
 N(void,glDrawElements)(JNIEnv*e,jclass k,jint m,jint n,jint t,jint o){glDrawElements(m,n,t,(void*)(long)o);}

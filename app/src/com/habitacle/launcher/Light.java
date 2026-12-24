@@ -26,11 +26,12 @@ public final class Light {
         new T(0x455A82, 0xE8935C, 0x7D6665, 0xBE7C5B, 0x1B1826, new float[]{.84f, .47f, .27f}, new float[]{.60f, .62f, .32f}, .78f, .8f, .8f, .88f, .24f, 0x231C36, 0x231C36, 0xFFEBDB, 0x2A2238, 0xF6E3D6, true),
         new T(0x0A1524, 0x203A57, 0x131D2A, 0x1B2E43, 0x03060A, new float[]{.10f, .13f, .18f}, new float[]{.45f, .45f, .75f}, 2.3f, 1.1f, 1f, .9f, .30f, 0x8FA8C2, 0xA9C0D6, 0x0A1726, 0x101C2B, 0xC9D7E5, true),
         new T(0x04070B, 0x0C141D, 0x05080C, 0x0A1017, 0x000000, new float[]{.075f, .088f, .108f}, new float[]{.30f, .50f, .80f}, 1.7f, 4.2f, 1f, .9f, .42f, 0x8FA8C2, 0xA9C0D6, 0x0A1726, 0x101C2B, 0xC9D7E5, true)}; // 5 : studio éteint, le temps de l'animation de démarrage
-    /** La lumière du studio éteint, qui se lève (t de 0 à 1) vers celle du moment. */
-    static Light studio(Light to, float t) {
-        Light a = new Light(), o = new Light(); a.blend(5, 5, 0); o.blend(5, 5, 0); float[][] x = {a.top, a.hor, a.ground, a.far, a.key, a.dir, a.shadow}, y = {to.top, to.hor, to.ground, to.far, to.key, to.dir, to.shadow}, z = {o.top, o.hor, o.ground, o.far, o.key, o.dir, o.shadow};
-        for (int k = 0; k < z.length; k++) for (int i = 0; i < 3; i++) z[k][i] = mix(x[k][i], y[k][i], t); float n = (float) Math.sqrt(o.dir[0] * o.dir[0] + o.dir[1] * o.dir[1] + o.dir[2] * o.dir[2]); for (int i = 0; i < 3; i++) o.dir[i] /= n;
-        o.amb = mix(a.amb, to.amb, t); o.box = mix(a.box, to.box, t); o.head = mix(1, to.head, t); o.shade = mix(a.shade, to.shade, t); o.refl = mix(a.refl, to.refl, t); o.dark = t < .5f || to.dark; return o;
+    private static final Light OFF = new Light(); static { OFF.blend(5, 5, 0); }
+    /** La lumière du studio éteint, qui se lève (t de 0 à 1) vers celle du moment. Écrit dans `o` : aucun objet créé pendant l'animation. */
+    static void studio(Light o, Light to, float t) {
+        Light a = OFF; for (int i = 0; i < 3; i++) { o.top[i] = mix(a.top[i], to.top[i], t); o.hor[i] = mix(a.hor[i], to.hor[i], t); o.ground[i] = mix(a.ground[i], to.ground[i], t); o.far[i] = mix(a.far[i], to.far[i], t); o.key[i] = mix(a.key[i], to.key[i], t); o.dir[i] = mix(a.dir[i], to.dir[i], t); o.shadow[i] = mix(a.shadow[i], to.shadow[i], t); }
+        float n = (float) Math.sqrt(o.dir[0] * o.dir[0] + o.dir[1] * o.dir[1] + o.dir[2] * o.dir[2]); for (int i = 0; i < 3; i++) o.dir[i] /= n;
+        o.amb = mix(a.amb, to.amb, t); o.box = mix(a.box, to.box, t); o.head = mix(1, to.head, t); o.shade = mix(a.shade, to.shade, t); o.refl = mix(a.refl, to.refl, t); o.dark = t < .5f || to.dark;
     }
 
     static float lin(int c, int s) { return (float) Math.pow(((c >> s) & 255) / 255.0, 2.2); }

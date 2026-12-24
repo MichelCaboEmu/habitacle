@@ -25,6 +25,7 @@ final class CanPanel {
         v = ui.gauge(Can.RPM); ui.toggle(c, "Régime moteur", v.length() > 0 ? v + " tr/min" : "Pas encore reçu", 15, p.rpm);
         v = ui.gauge(Can.OUT); ui.toggle(c, "Température dehors", v.length() > 0 ? v.replace("°", "\u00a0°C") : "Pas encore reçue", 16, p.outside);
         ui.toggle(c, "Clignotants de la voiture 3D", k.turning(ui.host.now()) ? new String[]{"", "À gauche", "À droite", "Des deux côtés"}[k.side()] : k.blinks() ? "Éteints" : "Pas encore reçus", 17, p.turn);
+        if (ui.doorAlert) { ui.head(c, "Alerte de l’autoradio"); ui.row(c, "Couper l’alerte de porte", "", Ui.H_ACT, Ui.DOOR_ALERT); ui.sy = ui.wrap(c, "Pour ne garder que celle d’Habitacle. La page du boîtier s’ouvre : à la ligne « Door Switch », choisis « Close ».", ui.sx + 48 * u, ui.sy + 18 * u, 20 * u, 28 * u, ui.fText, ui.light.panelSoft, ui.sr2 - ui.sx - 96 * u) - 8 * u; }
         ui.head(c, strange ? "Apprentissage" : "Si une porte manque"); ui.row(c, k.known() > 0 ? "Refaire l’apprentissage" : "Apprendre, porte par porte", "2 minutes", START, 0); ui.row(c, "Relevé à photographier", k.msgs.size() + (k.msgs.size() > 1 ? " signaux" : " signal"), RAW, 0); if (k.known() > 0) ui.row(c, "Oublier les signaux", "", FORGET, 0); ui.sy += 24 * u;
     }
 

@@ -5,6 +5,7 @@ public class GLES20 {
  public static native void init(int w,int h); public static native void read(int[] px,int w,int h); public static native String info(); public static native int glGetError();
  public static final int GL_ALPHA=0x1906;
  public static final int GL_ARRAY_BUFFER=0x8892;
+ public static final int GL_BACK=0x0405;
  public static final int GL_BLEND=0x0BE2;
  public static final int GL_BYTE=0x1400;
  public static final int GL_CLAMP_TO_EDGE=0x812F;
@@ -16,11 +17,17 @@ public class GLES20 {
  public static final int GL_ELEMENT_ARRAY_BUFFER=0x8893;
  public static final int GL_FLOAT=0x1406;
  public static final int GL_FRAGMENT_SHADER=0x8B30;
+ public static final int GL_FRONT=0x0404;
+ public static final int GL_LEQUAL=0x0203;
  public static final int GL_LINEAR=0x2601;
  public static final int GL_LINEAR_MIPMAP_LINEAR=0x2703;
  public static final int GL_LINK_STATUS=0x8B82;
+ public static final int GL_LUMINANCE_ALPHA=0x190A;
+ public static final int GL_NEAREST=0x2600;
  public static final int GL_ONE=1;
  public static final int GL_ONE_MINUS_SRC_ALPHA=0x0303;
+ public static final int GL_REPEAT=0x2901;
+ public static final int GL_RGB=0x1907;
  public static final int GL_SHORT=0x1402;
  public static final int GL_SRC_ALPHA=0x0302;
  public static final int GL_STATIC_DRAW=0x88E4;
@@ -36,6 +43,7 @@ public class GLES20 {
  public static final int GL_UNSIGNED_BYTE=0x1401;
  public static final int GL_UNSIGNED_SHORT=0x1403;
  public static final int GL_VERTEX_SHADER=0x8B31;
+ public static final int GL_ZERO=0;
  public static native int glCreateProgram();
  public static native int glCreateShader(int a0);
  public static native void glAttachShader(int a0,int a1);
@@ -49,6 +57,10 @@ public class GLES20 {
  public static native void glBindTexture(int a0,int a1);
  public static native void glBindBuffer(int a0,int a1);
  public static native void glBlendFunc(int a0,int a1);
+ public static native void glBlendFuncSeparate(int a0,int a1,int a2,int a3);
+ public static native void glDepthFunc(int a0);
+ public static native void glCullFace(int a0);
+ public static native void glUniform2f(int a0,float a1,float a2);
  public static native void glDepthMask(boolean a0);
  public static native void glTexParameteri(int a0,int a1,int a2);
  public static native void glPixelStorei(int a0,int a1);
@@ -56,6 +68,7 @@ public class GLES20 {
  public static native void glEnableVertexAttribArray(int a0);
  public static native void glDisableVertexAttribArray(int a0);
  public static native void glGenerateMipmap(int a0);
+ public static native void glFinish();
  public static native void glUniform1f(int a0,float a1);
  public static native void glUniform3f(int a0,float a1,float a2,float a3);
  public static native void glUniform4f(int a0,float a1,float a2,float a3,float a4);
@@ -66,5 +79,5 @@ public class GLES20 {
  public static native String glGetProgramInfoLog(int p); public static native String glGetShaderInfoLog(int p);
  public static native void glGetProgramiv(int p,int w,int[] o,int k); public static native void glGetShaderiv(int p,int w,int[] o,int k); public static native void glGenBuffers(int n,int[] o,int k); public static native void glGenTextures(int n,int[] o,int k); public static native void glDeleteBuffers(int n,int[] o,int k);
  public static native void glBufferData(int t,int n,Buffer b,int u); public static native void glTexImage2D(int t,int l,int f,int w,int h,int b,int g,int y,Buffer d);
- public static native void glUniformMatrix4fv(int l,int n,boolean t,float[] v,int o); public static native void glUniform4fv(int l,int n,float[] v,int o); public static native void glVertexAttribPointer(int i,int n,int t,boolean z,int s,int o); public static native void glDrawElements(int m,int n,int t,int o);
+ public static native void glUniformMatrix4fv(int l,int n,boolean t,float[] v,int o); public static native void glUniformMatrix3fv(int l,int n,boolean t,float[] v,int o); public static native void glUniform4fv(int l,int n,float[] v,int o); public static native void glVertexAttribPointer(int i,int n,int t,boolean z,int s,int o); public static native void glDrawElements(int m,int n,int t,int o);
 }
